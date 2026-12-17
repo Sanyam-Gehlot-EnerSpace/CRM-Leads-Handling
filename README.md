@@ -249,12 +249,28 @@ curl -N "http://localhost:4000/api/stream?token=YOUR_TOKEN"
 
 ---
 
-## 13. UI Design System Summary
+## 13. UI Design System, Themes & Accessibility
 
-LeadPulse uses a frosted pastel-and-indigo visual language defined in `client/tailwind.config.js` and `client/src/styles/tokens.js`:
-- **Palette:** `indigoPrimary` `#3B3F9E`, `accentGreen` `#8FD18A`, `lavender` `#B9BDF7`, `skyBlue` `#8CC4F8`, `peach` `#F7C98B`, `trackGrey` `#E8EAF2`, `surface` `#F3F5FC`, `ink` `#1E2140`, `muted` `#8A8FA8`.
-- **Geometry & Typography:** `Plus Jakarta Sans` / `Inter`, `30px` outer glass panel radius (`rounded-panel`), `22px` card radius (`rounded-card`), soft elevation shadows (`shadow-soft`, `shadow-card`, `shadow-pill`), and reduced-motion support across all animations.
+LeadPulse uses a frosted pastel-and-indigo visual language defined in `client/tailwind.config.js`, `client/src/index.css`, and `client/src/styles/tokens.js`:
+- **Three Themes (`data-theme`):** **Light** (frosted pastel lavender & sky), **Dark** (low-glare slate), and **High Contrast** (WCAG AAA ≥7:1 contrast, 2px borders, 3px yellow focus outlines, zero blur, plus an optional **Larger Text** accessibility toggle in Settings).
+- **Theme Persistence:** Stored in `localStorage`, defaulting to OS `prefers-color-scheme` with a zero-flash `<head>` boot script, switchable from the `TopBar` or `Settings -> Appearance & Accessibility`.
+- **Notifications & Status Icons:** Persistent per-user inbox (`/notifications`) + TopBar Bell dropdown backed by PostgreSQL + SSE `notification.created`, and semantic icons inside every `StatusBadge`.
 - Full component reference: [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md).
+
+---
+
+## 13b. Roles, Permissions & Validation Rules
+
+| Capability | Admin | Manager | Sales Staff (`agent`) |
+| --- | --- | --- | --- |
+| Users/Roles, Settings, Audit Logs (`/audit`) | ✅ | ❌ | ❌ |
+| Create/Pause Sources & Import CSV/JSON | ✅ | ✅ | ❌ |
+| Rotate Source API Keys | ✅ | ❌ | ❌ |
+| View/Export Leads & Analytics | ✅ All | ✅ All | ✅ Own assigned leads only |
+| Assign/Reassign, Bulk Actions, Delete Leads | ✅ | ✅ | ❌ |
+| Update Stage, Follow-up Date & Add Notes | ✅ All | ✅ All | ✅ Own leads only |
+
+- **Validation Rules:** Strict calendar validation (rejects impossible dates like `2026-02-30`, pre-2000 dates, `from > to`, ranges `> 366` days, future `submitted_at`, and past `follow_up_at`), E.164 phone normalization, RFC email checks, `.strict()` Zod mass-assignment protection, and 5,000-row / 5MB CSV limits. Full audit details: [`AUDIT_REPORT.md`](AUDIT_REPORT.md).
 
 ---
 
@@ -264,7 +280,7 @@ LeadPulse uses a frosted pastel-and-indigo visual language defined in `client/ta
 # Lint server + client (0 errors, 0 warnings)
 npm run lint
 
-# Run unit & integration tests (server: 25 tests, client: 20 tests = 45 total)
+# Run unit & integration tests (server: 37 tests, client: 22 tests = 59 total)
 npm test
 
 # Verify optimized production bundle (code-split, 0 chunk warnings)

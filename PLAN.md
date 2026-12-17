@@ -1,6 +1,6 @@
 # PLAN.md — Multi-Lead Capture & Display Platform
 
-> **STATUS: Phases 0–9 complete and verified on 2026-12-17. Release ready!**
+> **STATUS: Phases 0–9 + Deep Security/RBAC/Validation/Theme/Notifications Audit complete on 2026-12-17. See `AUDIT_REPORT.md`.**
 
 **Stack:** React (Vite) · Node.js (Express) · PostgreSQL
 **Legend:** `[ ]` todo · `[x]` done. Tick boxes as you finish. Do phases in order.
@@ -225,9 +225,10 @@ lead-platform/
 - [x] All files commented for technical and non-technical readers
 
 ## Known Issues
-- **Live Browser DevTools Check Pending:** Chrome remote debugging (`DevToolsActivePort`) was unavailable on the handoff machine, so visual browser inspection at `http://localhost:5173` must be completed by the incoming developer after starting `npm run dev`. Automated jsdom UI tests (`client/src/components/ui/ui.test.jsx`) and `vite build` pass.
-- **Docker Daemon vs Local Postgres:** `docker-compose.yml` syntax passed `docker compose config -q`, while live DB tests ran against local PostgreSQL 15 on `:5432` because the local OrbStack daemon was stopped. Verify `docker compose up -d` on Windows Docker Desktop (WSL2).
-- **npm 11 `allowScripts` Warning:** On npm 11, fresh installs log an `allow-scripts` notice for `bcrypt` and `esbuild`; all server/client tests and Vite builds succeeded without extra steps, though Windows users on npm 11+ can run `npm approve-scripts` if native bindings fail to load.
+- **Live Browser DevTools Check Pending:** Chrome remote debugging (`DevToolsActivePort`) was unavailable on this host, so live Chrome DevTools / axe visual inspection across Light, Dark, High Contrast, and all 3 roles at `http://localhost:5173` could not be automated here (`npm run smoke`, `vite build`, and 59 Vitest tests all pass).
+- **Docker Daemon vs Local Postgres:** `docker-compose.yml` and `docker-compose.prod.yml` passed `docker compose config -q`, while live DB tests ran against local PostgreSQL 15 on `:5432` because the local OrbStack daemon was stopped. Verify `docker compose up -d` on Docker Desktop.
+- **npm 11 `allowScripts` Warning:** On npm 11, fresh installs log an `allow-scripts` notice for `bcrypt` and `esbuild`; all server/client tests and Vite builds succeeded without extra steps, though users on npm 11+ can run `npm approve-scripts` if native bindings fail to load.
+- **Transitive Dependency Advisories:** `npm audit --omit=dev` flags `csv-parse <7.0.2` (mitigated via forbidden header filtering), `zod <4.6.6` (mitigated via payload/row limits), and install-time `tar`/`glob` under `@mapbox/node-pre-gyp` (`bcrypt`). See [`AUDIT_REPORT.md`](AUDIT_REPORT.md).
 
 ## Deferred / Future Ideas
 Email/SMS/WhatsApp notifications (real providers), SLA timers, lead scoring, multi-tenant workspaces, Zapier/Make integration, audit export, role-based field permissions.

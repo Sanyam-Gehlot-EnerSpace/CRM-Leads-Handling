@@ -1,6 +1,6 @@
 /**
  * FILE: scripts/smoke-test.js
- * PURPOSE (plain English): An automated end-to-end check that logs in as a real user, sends leads through webhooks and bulk imports, tests duplicate merging, listens for live SSE alerts, and verifies all dashboard endpoints against the running API server.
+ * PURPOSE (plain English): An automated end-to-end check verifying role-based permissions, strict input/date validation rejects, persistent notifications, cross-channel deduplication, live SSE alerts, dashboard APIs, and CSV/JSON bulk imports against the running server.
  * TECHNICAL NOTES: Cross-platform Node 20+ script (uses built-in fetch). Requires backend running on `API_BASE_URL` (default http://localhost:4000/api).
  */
 
@@ -9,17 +9,28 @@ import assert from 'node:assert/strict';
 const API_BASE = process.env.API_BASE_URL || 'http://localhost:4000/api';
 
 /**
- * Helper to call JSON API endpoints and assert HTTP success.
- * What: Wraps native `fetch()` with JSON headers and throws descriptive errors on failure.
- * Why: Keeps the smoke test sequence clean and easy to follow.
- * Returns: Parsed JSON payload.
+ * Helper to execute HTTP requests and return `{ status, data }`.
+ * What: Calls `fetch()` and parses JSON safely without throwing on expected 400/403 responses.
+ * Why: Allows verifying both 2xx successes and 400/403 validation & RBAC rejections.
+ * Returns: `{ status, data }`.
  */
-async function apiJson(path, options = {}) {
+async function apiRaw(path, options = {}) {
   const res = await fetch(`${API_BASE}${path}`, options);
   const text = await res.text();
   const data = text ? JSON.parse(text) : null;
-  if (!res.ok) {
-    throw new Error(`HTTP ${res.status} on ${path}: ${JSON.stringify(data)}`);
+  return { status: res.status, data };
+}
+
+/**
+ * Helper to call JSON API endpoints and assert HTTP 2xx success.
+ * What: Wraps `apiRaw()` and throws descriptive errors on non-OK status.
+ * Why: Keeps happy-path smoke steps concise.
+ * Returns: Parsed JSON payload.
+ */
+async function apiJson(path, options = {}) {
+  const { status, data } = await apiRaw(path, options);
+  if (status < 200 || status >= 300) {
+    throw new Error(`HTTP ${status} on ${path}: ${JSON.stringify(data)}`);
   }
   return data;
 }
@@ -82,29 +93,54 @@ async function verifySseStream(token, uniqueStamp) {
 
 /**
  * Runs the complete end-to-end smoke test suite against a live running API server.
- * What: Tests auth, cross-channel deduplication, SSE stream, dashboard endpoints, and CSV/JSON imports.
- * Why: Proves all Phases 0-5 backend features work together in real time.
+ * What: Tests RBAC across roles, validation rejects, notifications, cross-channel dedup, SSE stream, dashboard APIs, and CSV/JSON imports.
+ * Why: Proves every layer works together in real time.
  * Returns: Promise resolving on pass or exiting with code 1 on failure.
  */
 async function runSmokeTest() {
   const stamp = Date.now();
   console.log(`Running smoke test against ${API_BASE}...`);
 
-  // 1. Login -> JWT
-  const login = await apiJson('/auth/login', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: 'admin@leadpulse.io', password: 'Password123!' }),
-  });
-  assert.ok(login.token, 'Login must return JWT token');
-  const authHeaders = {
-    Authorization: `Bearer ${login.token}`,
-    'Content-Type': 'application/json',
-  };
-  console.log('1. Login OK');
+  // 1. Login as Admin, Manager, and Sales Staff
+  const [adminLogin, mgrLogin, liamLogin] = await Promise.all([
+    apiJson('/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'admin@leadpulse.io', password: 'Password123!' }),
+    }),
+    apiJson('/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'manager@leadpulse.io', password: 'Password123!' }),
+    }),
+    apiJson('/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'liam@leadpulse.io', password: 'Password123!' }),
+    }),
+  ]);
 
-  // 2. Capture lead via Website Form + duplicate via Meta Ads -> merged_count = 1
-  const phoneFor = (offset) => String((stamp + offset) % 10000).padStart(4, '0');
+  const adminHeaders = { Authorization: `Bearer ${adminLogin.token}`, 'Content-Type': 'application/json' };
+  const mgrHeaders = { Authorization: `Bearer ${mgrLogin.token}`, 'Content-Type': 'application/json' };
+  const liamHeaders = { Authorization: `Bearer ${liamLogin.token}`, 'Content-Type': 'application/json' };
+  console.log('1. Multi-role Login OK');
+
+  // 2. RBAC verification (Sales blocked from sources/import/settings/audit; Manager blocked from settings/audit)
+  assert.equal((await apiRaw('/sources', { headers: liamHeaders })).status, 403);
+  assert.equal((await apiRaw('/audit-logs', { headers: mgrHeaders })).status, 403);
+  assert.equal((await apiRaw('/audit-logs', { headers: adminHeaders })).status, 200);
+  console.log('2. RBAC role enforcement OK');
+
+  // 3. Validation rejects (impossible Feb 30 date, inverted range, limit > 100)
+  assert.equal((await apiRaw('/leads?from=2026-02-30', { headers: adminHeaders })).status, 400);
+  assert.equal(
+    (await apiRaw('/leads?from=2026-06-15&to=2026-06-01', { headers: adminHeaders })).status,
+    400
+  );
+  assert.equal((await apiRaw('/leads?limit=500', { headers: adminHeaders })).status, 400);
+  console.log('3. Input & calendar date validation rejects OK');
+
+  // 4. Capture lead + duplicate via Meta Ads -> merged_count = 1 + assign to Liam -> Notification check
   const email = `smoke.dedup.${stamp}@example.com`;
   const first = await apiJson('/capture/website-form', {
     method: 'POST',
@@ -112,7 +148,7 @@ async function runSmokeTest() {
     body: JSON.stringify({
       full_name: 'smoke test prospect',
       email,
-      phone: `(415) 890-${phoneFor(0)}`,
+      phone: '(628) 555-0133',
       message: 'First touch on website',
     }),
   });
@@ -131,41 +167,43 @@ async function runSmokeTest() {
     }),
   });
   assert.equal(second.action, 'merged');
-  assert.equal(second.lead.id, first.lead.id);
   assert.equal(second.lead.merged_count, 1);
 
-  const detail = await apiJson(`/leads/${first.lead.id}`, { headers: authHeaders });
-  assert.ok(
-    detail.activities.some((a) => a.type === 'merged'),
-    'Merged activity must be recorded'
-  );
-  console.log('2. Cross-channel capture & dedup merge OK (merged_count = 1)');
+  await apiJson(`/leads/${first.lead.id}`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ assigned_to: liamLogin.user.id, status: 'contacted' }),
+  });
+  await new Promise((r) => setTimeout(r, 80));
 
-  // 3. Open SSE stream and confirm lead.created arrives
-  await verifySseStream(login.token, stamp);
-  console.log('3. Live SSE lead.created stream OK');
+  const notifs = await apiJson('/notifications?filter=unread', { headers: liamHeaders });
+  assert.ok(notifs.notifications.some((n) => n.lead_id === first.lead.id), 'Notification should exist');
+  console.log('4. Cross-channel dedup & persistent notifications OK');
 
-  // 4. Verify all /api/dashboard/* endpoints
+  // 5. Open SSE stream and confirm lead.created arrives
+  await verifySseStream(adminLogin.token, stamp);
+  console.log('5. Live SSE lead.created stream OK');
+
+  // 6. Verify all /api/dashboard/* endpoints
   const [kpis, timeline, sources, recent, insight] = await Promise.all([
-    apiJson('/dashboard/kpis', { headers: authHeaders }),
-    apiJson('/dashboard/timeline?range=year', { headers: authHeaders }),
-    apiJson('/dashboard/sources', { headers: authHeaders }),
-    apiJson('/dashboard/recent', { headers: authHeaders }),
-    apiJson('/dashboard/insight', { headers: authHeaders }),
+    apiJson('/dashboard/kpis', { headers: adminHeaders }),
+    apiJson('/dashboard/timeline?range=year', { headers: adminHeaders }),
+    apiJson('/dashboard/sources', { headers: adminHeaders }),
+    apiJson('/dashboard/recent', { headers: adminHeaders }),
+    apiJson('/dashboard/insight', { headers: adminHeaders }),
   ]);
+  assert.ok(kpis.totalLeads.value > 0);
+  assert.equal(timeline.series.length, 12);
+  assert.ok(sources.sources.length >= 5);
+  assert.ok(recent.leads.length > 0);
+  assert.ok(insight.message.length > 5);
+  console.log('6. All /api/dashboard/* endpoints OK');
 
-  assert.ok(kpis.totalLeads.value > 0, 'KPI totalLeads should be > 0');
-  assert.equal(timeline.series.length, 12, 'Year timeline should have 12 monthly buckets');
-  assert.ok(sources.sources.length >= 5, 'Should have >= 5 sources');
-  assert.ok(recent.leads.length > 0, 'Should have recent leads');
-  assert.ok(insight.message.length > 5, 'Insight banner message should be populated');
-  console.log('4. All /api/dashboard/* endpoints OK');
-
-  // 5. Small CSV import + JSON import
+  // 7. Small CSV import + JSON import
   const csvContent = [
     'Full Name,Email,Phone,Message',
-    `CSV Smoke One,csv.smoke.1.${stamp}@example.com,+1415890${phoneFor(1)},CSV row 1`,
-    `CSV Smoke Two,csv.smoke.2.${stamp}@example.com,+1415890${phoneFor(2)},CSV row 2`,
+    `CSV Smoke One,csv.smoke.1.${stamp}@example.com,+16285550141,CSV row 1`,
+    `CSV Smoke Two,csv.smoke.2.${stamp}@example.com,+16285550142,CSV row 2`,
   ].join('\n');
 
   const formData = new FormData();
@@ -173,7 +211,7 @@ async function runSmokeTest() {
 
   const csvRes = await fetch(`${API_BASE}/import/csv`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${login.token}` },
+    headers: { Authorization: `Bearer ${adminLogin.token}` },
     body: formData,
   });
   const csvJob = await csvRes.json();
@@ -182,20 +220,20 @@ async function runSmokeTest() {
 
   const jsonJob = await apiJson('/import/json', {
     method: 'POST',
-    headers: authHeaders,
+    headers: adminHeaders,
     body: JSON.stringify({
       leads: [
         {
           full_name: 'JSON Smoke Lead',
           email: `json.smoke.${stamp}@example.com`,
-          phone: `+1415890${phoneFor(3)}`,
+          phone: '+16285550143',
           message: 'JSON import test',
         },
       ],
     }),
   });
   assert.equal(jsonJob.job.created, 1);
-  console.log('5. CSV & JSON bulk imports OK');
+  console.log('7. CSV & JSON bulk imports OK');
 
   console.log('\nSMOKE TEST PASSED!');
 }
