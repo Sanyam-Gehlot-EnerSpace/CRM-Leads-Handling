@@ -17,6 +17,7 @@ import {
   CalendarCheck2,
   ChevronLeft,
   ChevronRight,
+  FileSpreadsheet,
   GitMerge,
   KanbanSquare,
   LayoutGrid,
@@ -90,6 +91,14 @@ const NAV_ITEMS = [
     label: 'Analytics',
     icon: BarChart3,
     match: (loc) => loc.pathname === '/analytics',
+  },
+  {
+    to: '/reports',
+    label: 'Reports',
+    icon: FileSpreadsheet,
+    permission: PERMISSIONS.REPORTS_RUN,
+    feature: 'REPORTS_BUILDER',
+    match: (loc) => loc.pathname === '/reports',
   },
   {
     to: '/audit',

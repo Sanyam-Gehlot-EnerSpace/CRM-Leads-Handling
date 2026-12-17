@@ -12,6 +12,7 @@ import {
   BarChart3,
   CalendarCheck2,
   Command,
+  FileSpreadsheet,
   GitMerge,
   KanbanSquare,
   Keyboard,
@@ -123,6 +124,15 @@ export function CommandPalette({ open, onOpenChange, shortcutsOpen, onShortcutsO
         label: 'Run Bulk CSV / JSON Lead Import',
         icon: UploadCloud,
         run: () => navigate('/import'),
+      });
+    }
+    if (can(user, PERMISSIONS.REPORTS_RUN) && isFeatureEnabled(user, 'REPORTS_BUILDER')) {
+      items.push({
+        id: 'nav-reports',
+        group: 'Pages',
+        label: 'Build CSV / PDF Reports',
+        icon: FileSpreadsheet,
+        run: () => navigate('/reports'),
       });
     }
     if (can(user, PERMISSIONS.AUDIT_READ)) {

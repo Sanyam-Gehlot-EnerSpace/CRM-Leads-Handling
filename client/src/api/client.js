@@ -101,3 +101,35 @@ export async function downloadCsvExport(queryString = '') {
   link.remove();
   URL.revokeObjectURL(objectUrl);
 }
+
+/**
+ * Downloads a generated CSV or PDF custom report via POST `/api/reports/export.*`.
+ * What: Sends report config with JWT Authorization header and downloads returned file blob.
+ * Why: Supports both spreadsheet CSV and branded `pdfkit` PDF downloads directly from the UI.
+ * Returns: Promise resolving once download triggers.
+ */
+export async function downloadReportFile(path, config, filename) {
+  const token = getStoredToken();
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(config),
+  });
+
+  if (!response.ok) {
+    throw new Error('Failed to generate report download');
+  }
+
+  const blob = await response.blob();
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(objectUrl);
+}

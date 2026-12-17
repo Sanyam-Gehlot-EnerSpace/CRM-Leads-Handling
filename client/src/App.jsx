@@ -49,6 +49,9 @@ const DuplicatesPage = lazy(() =>
 const TemplatesPage = lazy(() =>
   import('./pages/TemplatesPage.jsx').then((m) => ({ default: m.TemplatesPage }))
 );
+const ReportsPage = lazy(() =>
+  import('./pages/ReportsPage.jsx').then((m) => ({ default: m.ReportsPage }))
+);
 
 /**
  * Route guard restricting page access to users holding the required permission.
@@ -250,6 +253,19 @@ export default function App() {
                       <Suspense fallback={<PageLoader />}>
                         <AnalyticsPage />
                       </Suspense>
+                    }
+                  />
+                  <Route
+                    path="/reports"
+                    element={
+                      <PermissionGuard
+                        permission={PERMISSIONS.REPORTS_RUN}
+                        message="Only Managers and Admins can run custom CSV & PDF reports."
+                      >
+                        <Suspense fallback={<PageLoader />}>
+                          <ReportsPage />
+                        </Suspense>
+                      </PermissionGuard>
                     }
                   />
                   <Route

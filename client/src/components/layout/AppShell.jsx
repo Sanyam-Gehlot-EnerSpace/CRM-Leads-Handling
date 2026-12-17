@@ -35,6 +35,7 @@ function getPageTitle(pathname, search) {
   if (pathname === '/templates') return 'Message Templates';
   if (pathname === '/import') return 'Bulk Import';
   if (pathname === '/analytics') return 'Analytics';
+  if (pathname === '/reports') return 'Reports Builder';
   if (pathname === '/audit') return 'Audit Logs';
   if (pathname === '/notifications') return 'Notifications';
   if (pathname === '/settings') return 'Workspace Settings';

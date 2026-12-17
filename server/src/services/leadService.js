@@ -8,6 +8,7 @@ import { AppError } from '../utils/errors.js';
 import { PERMISSIONS, hasPermission } from '../config/permissions.js';
 import { withTransaction } from '../db/pool.js';
 import { normalizeEmail, normalizeName, normalizePhone } from '../utils/normalizer.js';
+import { sanitizeCsvCell } from '../utils/csv.js';
 import { getWorkspaceSettings } from '../repositories/settingsRepository.js';
 import {
   deleteLeadRow,
@@ -331,24 +332,6 @@ export async function addNoteToLead(leadId, body, actor) {
 }
 
 /**
- * Escapes one CSV field value safely (handling commas, quotes, newlines, and formula prefixes).
- * What: Neutralizes Excel formula injection (`=`, `+`, `-`, `@`) and wraps strings containing special chars in quotes.
- * Why: Prevents broken columns or spreadsheet formula exploits in exported CSVs.
- * Returns: CSV-safe cell string.
- */
-function escapeCsvCell(value) {
-  if (value === null || value === undefined) return '';
-  let str = value instanceof Date ? value.toISOString() : String(value);
-  if (/^[=+\-@]/.test(str)) {
-    str = `'${str}`;
-  }
-  if (/[",\n\r]/.test(str)) {
-    return `"${str.replaceAll('"', '""')}"`;
-  }
-  return str;
-}
-
-/**
  * Builds a complete CSV export string honoring current search, filter criteria, and role scope.
  * What: Queries matching leads (scoped to own leads for Sales Staff) and formats RFC-4180 CSV.
  * Why: Powers the Export CSV button securely per role.
@@ -395,7 +378,7 @@ export async function generateLeadsCsvExport(filters, actor) {
         r.submitted_at,
         r.created_at,
       ]
-        .map(escapeCsvCell)
+        .map(sanitizeCsvCell)
         .join(',')
     );
   }
