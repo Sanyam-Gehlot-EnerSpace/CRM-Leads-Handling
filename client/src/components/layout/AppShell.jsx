@@ -1,0 +1,102 @@
+/**
+ * FILE: client/src/components/layout/AppShell.jsx
+ * PURPOSE (plain English): Wraps every authenticated page in the signature pastel frosted-glass dashboard frame with the floating left sidebar, top bar, and live SSE listener.
+ * TECHNICAL NOTES: Connects `useLeadStream` once at the authenticated shell level so live lead toasts work on any page.
+ */
+
+import { useCallback, useState } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { apiFetch } from '../../api/client.js';
+import { useLeadStream } from '../../hooks/useLeadStream.js';
+import { useToast } from '../ui/index.js';
+import { FloatingSidebar } from './FloatingSidebar.jsx';
+import { TopBar } from './TopBar.jsx';
+
+/**
+ * Resolves a human-friendly page title from the current browser path.
+ * What: Maps pathname/query to TopBar heading text.
+ * Why: Keeps TopBar title synchronized automatically on route navigation.
+ * Returns: Title string.
+ */
+function getPageTitle(pathname, search) {
+  if (pathname === '/') return 'Dashboard';
+  if (pathname === '/leads') {
+    return search.includes('view=kanban') ? 'Pipeline Board' : 'Leads Directory';
+  }
+  if (pathname === '/sources') return 'Lead Sources';
+  if (pathname === '/import') return 'Bulk Import';
+  if (pathname === '/analytics') return 'Analytics';
+  if (pathname === '/settings') return 'Workspace Settings';
+  return 'LeadPulse';
+}
+
+/**
+ * Authenticated application shell layout.
+ * What: Renders the outer gradient frame, frosted panel, FloatingSidebar, TopBar, and `<Outlet />`.
+ * Why: Provides consistent navigation and live SSE toast notifications across all private routes.
+ * Returns: Layout JSX tree.
+ */
+export function AppShell() {
+  const location = useLocation();
+  const { addToast } = useToast();
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  const { data: settingsData } = useQuery({
+    queryKey: ['settings'],
+    queryFn: () => apiFetch('/settings'),
+    staleTime: 60_000,
+  });
+
+  const handleStreamEvent = useCallback(
+    (eventName, payload) => {
+      const lead = payload?.lead;
+      if (!lead) return;
+
+      if (eventName === 'lead.created') {
+        setUnreadCount((c) => c + 1);
+        addToast({
+          title: `New lead: ${lead.full_name}`,
+          description: `Captured via ${lead.source_name || lead.source_key || 'Webhook'}`,
+          tone: 'success',
+        });
+      } else if (eventName === 'lead.merged') {
+        addToast({
+          title: `Duplicate merged: ${lead.full_name}`,
+          description: `Updated from ${lead.source_name || 'channel'} (${lead.merged_count} merges)`,
+          tone: 'info',
+        });
+      }
+    },
+    [addToast]
+  );
+
+  const { connected, latestHighlightId } = useLeadStream({
+    enabled: true,
+    onEvent: handleStreamEvent,
+  });
+
+  const title = getPageTitle(location.pathname, location.search);
+
+  return (
+    <div className="min-h-screen p-2 sm:p-4 lg:p-6 pb-20 lg:pb-6 flex justify-center">
+      <div className="w-full max-w-[1440px] glass-panel rounded-panel shadow-soft border border-white/70 p-4 sm:p-6 flex gap-5">
+        <FloatingSidebar
+          unreadCount={unreadCount}
+          onClearUnread={() => setUnreadCount(0)}
+        />
+
+        <div className="flex-1 min-w-0 flex flex-col">
+          <TopBar
+            title={title}
+            workspaceName={settingsData?.settings?.workspace_name}
+            streamConnected={connected}
+          />
+          <main className="flex-1 min-w-0">
+            <Outlet context={{ latestHighlightId }} />
+          </main>
+        </div>
+      </div>
+    </div>
+  );
+}

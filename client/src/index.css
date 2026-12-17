@@ -1,0 +1,24 @@
+/**
+ * FILE: client/src/index.css
+ * PURPOSE (plain English): Sets the base page styling, pastel gradient background, and typography defaults for the app.
+ * TECHNICAL NOTES: Imports Tailwind directives and defines helper classes for frosted glass panels and scrollbar polish.
+ */
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+    background: linear-gradient(135deg, #c9ccfa 0%, #dbe4fa 45%, #bfe3e6 100%);
+    min-height: 100vh;
+    color: #1e2140;
+  }
+}
+
+.glass-panel {
+  background: rgba(243, 245, 252, 0.88);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
