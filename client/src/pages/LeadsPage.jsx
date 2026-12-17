@@ -4,16 +4,17 @@
  * TECHNICAL NOTES: Syncs `view`, `status`, and `lead` URL query parameters with `useSearchParams`, uses `keepPreviousData` for flicker-free pagination/filtering, and implements optimistic Kanban stage moves with automatic rollback on failure.
  */
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, RefreshCw } from 'lucide-react';
+import { AlertCircle, BookmarkPlus, Pin, RefreshCw, Share2, Trash2 } from 'lucide-react';
 import { apiFetch, downloadCsvExport } from '../api/client.js';
 import { useAuth } from '../api/authContext.jsx';
 import { PERMISSIONS, can } from '../config/permissions.js';
+import { isFeatureEnabled } from '../config/features.js';
 import { useDebounce } from '../hooks/useDebounce.js';
 import { validateFilterDateRange } from '../validators/schemas.js';
-import { Button, useToast } from '../components/ui/index.js';
+import { Button, Card, useToast } from '../components/ui/index.js';
 import { Filters, KanbanBoard, LeadDrawer, LeadsTable } from '../components/leads/index.js';
 import { STATUS_META } from '../styles/tokens.js';
 
@@ -26,13 +27,15 @@ const KANBAN_LIMIT = 100;
  * Why: Keeps query strings clean and ensures leads created on the `to` date are included.
  * Returns: Query string (without leading `?`).
  */
-function buildLeadsQueryString({ page, limit, q, source, status, assignee, from, to, sort }) {
+function buildLeadsQueryString({ page, limit, q, source, status, temperature, tag, assignee, from, to, sort }) {
   const params = new URLSearchParams();
   if (page) params.set('page', String(page));
   if (limit) params.set('limit', String(limit));
   if (q) params.set('q', q);
   if (source) params.set('source', source);
   if (status) params.set('status', status);
+  if (temperature) params.set('temperature', temperature);
+  if (tag) params.set('tag', tag);
   if (assignee) params.set('assignee', assignee);
   if (from) params.set('from', `${from}T00:00:00.000Z`);
   if (to) params.set('to', `${to}T23:59:59.999Z`);
@@ -52,6 +55,8 @@ export function LeadsPage() {
   const canAssign = can(user, PERMISSIONS.LEADS_ASSIGN);
   const canBulk = can(user, PERMISSIONS.LEADS_BULK);
   const canDelete = can(user, PERMISSIONS.LEADS_DELETE);
+  const canShareViews = can(user, PERMISSIONS.VIEWS_SHARE);
+  const tagsViewsEnabled = isFeatureEnabled(user, 'TAGS_SAVED_VIEWS');
 
   const outletContext = useOutletContext() || {};
   const latestHighlightId = outletContext.latestHighlightId || null;
@@ -62,27 +67,37 @@ export function LeadsPage() {
   const view = searchParams.get('view') === 'kanban' ? 'kanban' : 'table';
   const activeLeadId = searchParams.get('lead') || null;
   const urlStatus = searchParams.get('status') || '';
+  const urlTemp = searchParams.get('temperature') || '';
+  const urlSort = searchParams.get('sort') || '';
+  const urlViewId = searchParams.get('viewId') || '';
 
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search.trim(), 250);
   const [page, setPage] = useState(1);
   const [exporting, setExporting] = useState(false);
+  const [showSaveView, setShowSaveView] = useState(false);
+  const [newViewName, setNewViewName] = useState('');
+  const [pinView, setPinView] = useState(false);
+  const [shareView, setShareView] = useState(false);
 
   const [filters, setFilters] = useState({
     source: '',
     status: urlStatus,
-    temperature: '',
+    temperature: urlTemp,
+    tag: '',
     assignee: '',
     from: '',
     to: '',
-    sort: 'newest',
+    sort: urlSort || 'newest',
   });
 
-  // Keep status filter synchronized when navigating via sidebar Bell (`/leads?status=new`)
+  // Keep status/temperature/sort synchronized when navigating via shortcuts
   const effectiveStatus = urlStatus || filters.status;
+  const effectiveTemp = urlTemp || filters.temperature;
+  const effectiveSort = urlSort || filters.sort;
   const effectiveFilters = useMemo(
-    () => ({ ...filters, status: effectiveStatus }),
-    [filters, effectiveStatus]
+    () => ({ ...filters, status: effectiveStatus, temperature: effectiveTemp, sort: effectiveSort }),
+    [filters, effectiveStatus, effectiveTemp, effectiveSort]
   );
 
   const queryParams = useMemo(
@@ -93,6 +108,7 @@ export function LeadsPage() {
       source: effectiveFilters.source,
       status: effectiveFilters.status,
       temperature: effectiveFilters.temperature,
+      tag: effectiveFilters.tag,
       assignee: effectiveFilters.assignee,
       from: effectiveFilters.from,
       to: effectiveFilters.to,
@@ -116,6 +132,63 @@ export function LeadsPage() {
     queryFn: () => apiFetch(canReadSources ? '/sources' : '/dashboard/sources'),
     staleTime: 60_000,
   });
+
+  const tagsQuery = useQuery({
+    queryKey: ['tags'],
+    queryFn: () => apiFetch('/tags'),
+    enabled: tagsViewsEnabled,
+    staleTime: 60_000,
+  });
+
+  const viewsQuery = useQuery({
+    queryKey: ['views'],
+    queryFn: () => apiFetch('/views'),
+    enabled: tagsViewsEnabled,
+    staleTime: 30_000,
+  });
+
+  const createViewMutation = useMutation({
+    mutationFn: (payload) =>
+      apiFetch('/views', { method: 'POST', body: JSON.stringify(payload) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['views'] });
+      setNewViewName('');
+      setPinView(false);
+      setShareView(false);
+      setShowSaveView(false);
+      addToast({ title: 'Saved view created', tone: 'success' });
+    },
+    onError: (err) => {
+      addToast({ title: 'Could not save view', description: err.message, tone: 'error' });
+    },
+  });
+
+  const deleteViewMutation = useMutation({
+    mutationFn: (id) => apiFetch(`/views/${id}`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['views'] }),
+  });
+
+  const applySavedView = useCallback((savedView) => {
+    const f = savedView.filters || {};
+    setSearch(f.q || '');
+    setFilters({
+      source: f.source || '',
+      status: f.status || '',
+      temperature: f.temperature || '',
+      tag: f.tag || '',
+      assignee: f.assignee || '',
+      from: f.from || '',
+      to: f.to || '',
+      sort: savedView.sort || 'newest',
+    });
+    setPage(1);
+  }, []);
+
+  useEffect(() => {
+    if (!urlViewId || !viewsQuery.data?.views) return;
+    const match = viewsQuery.data.views.find((v) => v.id === urlViewId);
+    if (match) applySavedView(match);
+  }, [urlViewId, viewsQuery.data, applySavedView]);
 
   const usersQuery = useQuery({
     queryKey: ['users'],
@@ -227,6 +300,7 @@ export function LeadsPage() {
       source: '',
       status: '',
       temperature: '',
+      tag: '',
       assignee: '',
       from: '',
       to: '',
@@ -269,6 +343,8 @@ export function LeadsPage() {
         q: debouncedSearch,
         source: effectiveFilters.source,
         status: effectiveFilters.status,
+        temperature: effectiveFilters.temperature,
+        tag: effectiveFilters.tag,
         assignee: effectiveFilters.assignee,
         from: effectiveFilters.from,
         to: effectiveFilters.to,
@@ -295,10 +371,87 @@ export function LeadsPage() {
     totalPages: 1,
   };
   const sources = sourcesQuery.data?.sources || [];
+  const tags = tagsQuery.data?.tags || [];
+  const savedViews = viewsQuery.data?.views || [];
   const users = usersQuery.data?.users || [];
 
   return (
     <div className="space-y-4">
+      {tagsViewsEnabled && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {savedViews.map((sv) => (
+              <div
+                key={sv.id}
+                className="inline-flex items-center rounded-full bg-white/90 border border-trackGrey/70 pl-3 pr-1.5 py-1 text-xs font-semibold text-ink shadow-depth-1"
+              >
+                <button
+                  type="button"
+                  onClick={() => applySavedView(sv)}
+                  className="inline-flex items-center gap-1.5 hover:text-indigoPrimary"
+                >
+                  {sv.is_pinned && <Pin className="w-3 h-3 text-indigoPrimary" aria-hidden="true" />}
+                  {sv.is_shared && <Share2 className="w-3 h-3 text-emerald-600" aria-hidden="true" />}
+                  <span>{sv.name}</span>
+                </button>
+                {(sv.owner_id === user?.id || user?.role === 'admin') && (
+                  <button
+                    type="button"
+                    aria-label={`Delete view ${sv.name}`}
+                    onClick={() => deleteViewMutation.mutate(sv.id)}
+                    className="ml-1.5 p-0.5 rounded-full text-muted hover:text-rose-600"
+                  >
+                    <Trash2 className="w-3 h-3" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <Button variant="secondary" size="sm" onClick={() => setShowSaveView((p) => !p)}>
+            <BookmarkPlus className="w-3.5 h-3.5" aria-hidden="true" />
+            Save View
+          </Button>
+        </div>
+      )}
+
+      {showSaveView && (
+        <Card className="p-3.5 flex flex-wrap items-center gap-3">
+          <input
+            type="text"
+            placeholder="Saved view name (e.g. Hot Meta Leads)"
+            value={newViewName}
+            onChange={(e) => setNewViewName(e.target.value)}
+            className="flex-1 min-w-[200px] bg-surface border border-trackGrey rounded-xl px-3 py-1.5 text-xs text-ink"
+          />
+          <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink">
+            <input type="checkbox" checked={pinView} onChange={(e) => setPinView(e.target.checked)} />
+            Pin to sidebar
+          </label>
+          {canShareViews && (
+            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink">
+              <input type="checkbox" checked={shareView} onChange={(e) => setShareView(e.target.checked)} />
+              Share team-wide
+            </label>
+          )}
+          <Button
+            size="sm"
+            disabled={newViewName.trim().length < 2 || createViewMutation.isPending}
+            onClick={() =>
+              createViewMutation.mutate({
+                name: newViewName.trim(),
+                filters: { ...effectiveFilters, q: debouncedSearch },
+                sort: effectiveFilters.sort || 'newest',
+                is_pinned: pinView,
+                is_shared: canShareViews && shareView,
+              })
+            }
+          >
+            Save Preset
+          </Button>
+        </Card>
+      )}
+
       <Filters
         view={view}
         onViewChange={handleViewChange}
@@ -308,6 +461,7 @@ export function LeadsPage() {
         onFilterChange={handleFilterChange}
         onResetFilters={handleResetFilters}
         sources={sources}
+        tags={tags}
         users={users}
         canAssign={canAssign}
         totalCount={pagination.total}

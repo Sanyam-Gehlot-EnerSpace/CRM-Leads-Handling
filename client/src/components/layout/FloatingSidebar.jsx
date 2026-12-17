@@ -6,12 +6,14 @@
 
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 
 const MotionSpan = motion.span;
 import {
   BarChart3,
   Bell,
+  Bookmark,
   CalendarCheck2,
   ChevronLeft,
   ChevronRight,
@@ -24,6 +26,7 @@ import {
   Webhook,
 } from 'lucide-react';
 import clsx from 'clsx';
+import { apiFetch } from '../../api/client.js';
 import { useAuth } from '../../api/authContext.jsx';
 import { PERMISSIONS, can } from '../../config/permissions.js';
 import { isFeatureEnabled } from '../../config/features.js';
@@ -89,6 +92,15 @@ export function FloatingSidebar({ unreadCount = 0, onClearUnread }) {
   const location = useLocation();
   const { user } = useAuth();
   const [expanded, setExpanded] = useState(false);
+  const viewsQuery = useQuery({
+    queryKey: ['views'],
+    queryFn: () => apiFetch('/views'),
+    enabled: Boolean(user) && isFeatureEnabled(user, 'TAGS_SAVED_VIEWS'),
+    staleTime: 30_000,
+  });
+
+  const pinnedViews = (viewsQuery.data?.views || []).filter((v) => v.is_pinned).slice(0, 4);
+
   const visibleItems = NAV_ITEMS.filter(
     (item) =>
       (!item.permission || can(user, item.permission)) &&
@@ -148,6 +160,29 @@ export function FloatingSidebar({ unreadCount = 0, onClearUnread }) {
                   {expanded && (
                     <span className="relative z-10 text-xs font-bold truncate">{item.label}</span>
                   )}
+                </Link>
+              );
+            })}
+
+            {pinnedViews.map((pv) => {
+              const targetUrl = `/leads?viewId=${pv.id}`;
+              const active = location.search.includes(`viewId=${pv.id}`);
+              return (
+                <Link
+                  key={pv.id}
+                  to={targetUrl}
+                  title={`Pinned view: ${pv.name}`}
+                  aria-label={`Pinned view: ${pv.name}`}
+                  className={clsx(
+                    'relative h-9 rounded-full flex items-center gap-2 transition-colors text-xs font-semibold',
+                    expanded ? 'px-3.5 justify-start' : 'w-11 justify-center',
+                    active
+                      ? 'bg-indigoPrimary/15 text-indigoPrimary'
+                      : 'text-muted hover:text-indigoPrimary hover:bg-surface'
+                  )}
+                >
+                  <Bookmark className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  {expanded && <span className="truncate">{pv.name}</span>}
                 </Link>
               );
             })}

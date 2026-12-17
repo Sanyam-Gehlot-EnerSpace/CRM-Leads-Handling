@@ -12,9 +12,11 @@ import {
   CheckCheck,
   ChevronDown,
   Contrast,
+  Keyboard,
   LogOut,
   Moon,
   Radio,
+  Search,
   Sparkles,
   Sun,
   Volume2,
@@ -43,6 +45,8 @@ export function TopBar({
   workspaceName = 'EnerSpace Growth Team',
   streamConnected = false,
   unreadCount = 0,
+  onOpenPalette,
+  onOpenShortcuts,
 }) {
   const { user, logout } = useAuth();
   const { theme, cycleTheme } = useTheme();
@@ -90,6 +94,33 @@ export function TopBar({
       </div>
 
       <div className="flex items-center gap-2.5 sm:gap-3">
+        {onOpenPalette && (
+          <button
+            type="button"
+            onClick={onOpenPalette}
+            aria-label="Open Command Palette (Ctrl+K)"
+            className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/85 border border-white text-xs font-semibold text-muted hover:text-indigoPrimary hover:bg-white shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary"
+          >
+            <Search className="w-3.5 h-3.5 text-indigoPrimary" aria-hidden="true" />
+            <span>Search</span>
+            <kbd className="px-1.5 py-0.5 rounded bg-surface text-[10px] font-mono font-bold text-ink">
+              ⌘K
+            </kbd>
+          </button>
+        )}
+
+        {onOpenShortcuts && (
+          <button
+            type="button"
+            onClick={onOpenShortcuts}
+            title="Keyboard shortcuts (?)"
+            aria-label="Keyboard shortcuts"
+            className="hidden md:inline-flex w-9 h-9 rounded-full bg-white/85 border border-white items-center justify-center text-muted hover:text-indigoPrimary hover:bg-white shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary"
+          >
+            <Keyboard className="w-4 h-4" aria-hidden="true" />
+          </button>
+        )}
+
         <button
           type="button"
           onClick={() => setSoundOn((prev) => setSoundEnabled(!prev))}

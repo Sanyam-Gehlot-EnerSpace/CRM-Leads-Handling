@@ -21,10 +21,13 @@ import {
   Phone,
   Plus,
   Send,
+  Tag,
   Trash2,
+  X,
 } from 'lucide-react';
 import { apiFetch } from '../../api/client.js';
 import { useAuth } from '../../api/authContext.jsx';
+import { PERMISSIONS, can } from '../../config/permissions.js';
 import { isFeatureEnabled } from '../../config/features.js';
 import {
   Avatar,
@@ -102,6 +105,8 @@ export const LeadDrawer = memo(function LeadDrawer({
   const [noteBody, setNoteBody] = useState('');
   const [rawOpen, setRawOpen] = useState(false);
   const [quickTaskTitle, setQuickTaskTitle] = useState('');
+  const [selectedTagId, setSelectedTagId] = useState('');
+  const [newTagName, setNewTagName] = useState('');
   const [quickTaskDue, setQuickTaskDue] = useState(() => {
     const d = new Date(Date.now() + 3_600_000);
     const pad = (n) => String(n).padStart(2, '0');
@@ -110,6 +115,8 @@ export const LeadDrawer = memo(function LeadDrawer({
     )}:${pad(d.getMinutes())}`;
   });
   const tasksEnabled = isFeatureEnabled(user, 'TASKS_CALENDAR');
+  const tagsEnabled = isFeatureEnabled(user, 'TAGS_SAVED_VIEWS');
+  const canCreateGlobalTag = can(user, PERMISSIONS.TAGS_MANAGE);
 
   const detailQuery = useQuery({
     queryKey: ['leads', 'detail', leadId],
@@ -143,6 +150,37 @@ export const LeadDrawer = memo(function LeadDrawer({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
       queryClient.invalidateQueries({ queryKey: ['leads', 'detail', leadId] });
+    },
+  });
+
+  const allTagsQuery = useQuery({
+    queryKey: ['tags'],
+    queryFn: () => apiFetch('/tags'),
+    enabled: Boolean(leadId) && tagsEnabled,
+    staleTime: 60_000,
+  });
+
+  const attachTagMutation = useMutation({
+    mutationFn: (payload) =>
+      apiFetch(`/leads/${leadId}/tags`, { method: 'POST', body: JSON.stringify(payload) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tags'] });
+      queryClient.invalidateQueries({ queryKey: ['leads'] });
+      setSelectedTagId('');
+      setNewTagName('');
+      addToast({ title: 'Tag added', tone: 'success' });
+    },
+    onError: (err) => {
+      addToast({ title: 'Could not add tag', description: err.message, tone: 'error' });
+    },
+  });
+
+  const detachTagMutation = useMutation({
+    mutationFn: (tagId) =>
+      apiFetch(`/leads/${leadId}/tags/${tagId}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tags'] });
+      queryClient.invalidateQueries({ queryKey: ['leads'] });
     },
   });
 
@@ -462,6 +500,92 @@ export const LeadDrawer = memo(function LeadDrawer({
               </pre>
             )}
           </Card>
+
+          {/* Tags */}
+          {tagsEnabled && (
+            <Card className="p-4 space-y-3">
+              <div className="flex items-center gap-2">
+                <Tag className="w-4 h-4 text-indigoPrimary" aria-hidden="true" />
+                <h3 className="text-xs font-extrabold text-ink uppercase tracking-wider">
+                  Lead Tags ({lead.tags?.length || 0})
+                </h3>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {(lead.tags || []).map((t) => (
+                  <span
+                    key={t.id}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-surface border border-trackGrey text-ink"
+                  >
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: t.color || '#3B3F9E' }}
+                      aria-hidden="true"
+                    />
+                    <span>{t.name}</span>
+                    <button
+                      type="button"
+                      aria-label={`Remove tag ${t.name}`}
+                      onClick={() => detachTagMutation.mutate(t.id)}
+                      className="text-muted hover:text-rose-600"
+                    >
+                      <X className="w-3 h-3" aria-hidden="true" />
+                    </button>
+                  </span>
+                ))}
+                {(!lead.tags || lead.tags.length === 0) && (
+                  <span className="text-xs text-muted">No tags assigned yet.</span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <select
+                  aria-label="Choose existing tag"
+                  value={selectedTagId}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    if (!id) return;
+                    setSelectedTagId(id);
+                    attachTagMutation.mutate({ tag_id: id });
+                  }}
+                  className="bg-surface border border-trackGrey rounded-xl px-2.5 py-1.5 text-xs font-semibold text-ink"
+                >
+                  <option value="">+ Add existing tag...</option>
+                  {(allTagsQuery.data?.tags || [])
+                    .filter((t) => !(lead.tags || []).some((lt) => lt.id === t.id))
+                    .map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                </select>
+
+                {canCreateGlobalTag && (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!newTagName.trim()) return;
+                      attachTagMutation.mutate({ name: newTagName.trim() });
+                    }}
+                    className="flex items-center gap-1.5"
+                  >
+                    <input
+                      type="text"
+                      placeholder="New tag name"
+                      aria-label="Create new tag name"
+                      value={newTagName}
+                      onChange={(e) => setNewTagName(e.target.value)}
+                      className="w-32 bg-surface border border-trackGrey rounded-xl px-2.5 py-1.5 text-xs text-ink"
+                    />
+                    <Button type="submit" size="sm" variant="secondary" disabled={!newTagName.trim()}>
+                      <Plus className="w-3 h-3" aria-hidden="true" />
+                      Create
+                    </Button>
+                  </form>
+                )}
+              </div>
+            </Card>
+          )}
 
           {/* Lead Tasks & Reminders */}
           {tasksEnabled && (

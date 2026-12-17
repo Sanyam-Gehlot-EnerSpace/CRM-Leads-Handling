@@ -4,14 +4,17 @@
  * TECHNICAL NOTES: Connects `useLeadStream` once at the authenticated shell level so live lead toasts work on any page.
  */
 
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '../../api/client.js';
+import { useAuth } from '../../api/authContext.jsx';
+import { isFeatureEnabled } from '../../config/features.js';
 import { useLeadStream } from '../../hooks/useLeadStream.js';
 import { useTheme } from '../../styles/themeContext.jsx';
 import { useToast } from '../ui/index.js';
 import { playSubtleChime } from '../ui/CelebrationEffects.jsx';
+import { CommandPalette } from './CommandPalette.jsx';
 import { FloatingSidebar } from './FloatingSidebar.jsx';
 import { TopBar } from './TopBar.jsx';
 
@@ -44,8 +47,12 @@ function getPageTitle(pathname, search) {
  */
 export function AppShell() {
   const location = useLocation();
+  const { user } = useAuth({ optional: true }) || {};
   const { addToast } = useToast();
   const { theme } = useTheme();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const commandEnabled = isFeatureEnabled(user, 'COMMAND_PALETTE');
 
   const { data: settingsData } = useQuery({
     queryKey: ['settings'],
@@ -110,12 +117,22 @@ export function AppShell() {
             workspaceName={settingsData?.settings?.workspace_name}
             streamConnected={connected}
             unreadCount={unreadCount}
+            onOpenPalette={commandEnabled ? () => setPaletteOpen(true) : undefined}
+            onOpenShortcuts={commandEnabled ? () => setShortcutsOpen(true) : undefined}
           />
           <main className="flex-1 min-w-0">
             <Outlet context={{ latestHighlightId }} />
           </main>
         </div>
       </div>
+      {commandEnabled && (
+        <CommandPalette
+          open={paletteOpen}
+          onOpenChange={setPaletteOpen}
+          shortcutsOpen={shortcutsOpen}
+          onShortcutsOpenChange={setShortcutsOpen}
+        />
+      )}
     </div>
   );
 }

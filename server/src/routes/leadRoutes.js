@@ -25,6 +25,8 @@ import {
   listLeadsQuerySchema,
   updateLeadSchema,
 } from '../validators/leadValidator.js';
+import { attachLeadTagController, detachLeadTagController } from './tagViewRoutes.js';
+import { attachLeadTagSchema, tagDetachParamsSchema } from '../validators/tagViewValidator.js';
 
 const router = Router();
 
@@ -71,6 +73,18 @@ router.post(
   requirePermission(PERMISSIONS.LEADS_ADD_NOTE),
   validate({ params: leadIdParamSchema, body: createNoteSchema }),
   asyncHandler(addLeadNoteController)
+);
+router.post(
+  '/:id/tags',
+  requirePermission(PERMISSIONS.LEADS_UPDATE),
+  validate({ params: leadIdParamSchema, body: attachLeadTagSchema }),
+  asyncHandler(attachLeadTagController)
+);
+router.delete(
+  '/:id/tags/:tagId',
+  requirePermission(PERMISSIONS.LEADS_UPDATE),
+  validate({ params: tagDetachParamsSchema }),
+  asyncHandler(detachLeadTagController)
 );
 
 export default router;

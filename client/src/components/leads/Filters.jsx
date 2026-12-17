@@ -45,6 +45,7 @@ export const Filters = memo(function Filters({
   onFilterChange,
   onResetFilters,
   sources = [],
+  tags = [],
   users = [],
   canAssign = true,
   totalCount = 0,
@@ -56,6 +57,7 @@ export const Filters = memo(function Filters({
       filters.source ||
       filters.status ||
       filters.temperature ||
+      filters.tag ||
       filters.assignee ||
       filters.from ||
       filters.to ||
@@ -148,6 +150,22 @@ export const Filters = memo(function Filters({
           <option value="warm">Warm Leads (40–69)</option>
           <option value="cold">Cold Leads (&lt;40)</option>
         </select>
+
+        {tags.length > 0 && (
+          <select
+            aria-label="Filter by tag"
+            value={filters.tag || ''}
+            onChange={(e) => onFilterChange('tag', e.target.value)}
+            className={compactSelectClass}
+          >
+            <option value="">All Tags</option>
+            {tags.map((t) => (
+              <option key={t.id} value={t.name}>
+                {t.name} ({t.lead_count ?? 0})
+              </option>
+            ))}
+          </select>
+        )}
 
         {canAssign && (
           <select
