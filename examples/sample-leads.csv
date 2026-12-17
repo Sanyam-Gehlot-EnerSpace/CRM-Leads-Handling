@@ -1,0 +1,7 @@
+Full Name,Email,Phone,Message,Campaign,UTM Source,UTM Medium
+Rohan Sharma,rohan.sharma@acmecorp.io,(415) 891-2201,Looking for a 25-seat CRM demo next week,Q4 Enterprise Push,linkedin,paid_social
+Ananya Iyer,ananya.iyer@brightlabs.in,+91 98201 44512,Interested in WhatsApp and Meta lead sync,India Growth Drive,google,cpc
+Kabir Verma,kabir.verma@northstar.co,+1 628 555 0177,Need bulk CSV import and Kanban pipeline for sales team,Website Pricing,website,organic
+Neha Kulkarni,neha.kulkarni@finscale.io,415-891-2209,Want to integrate our landing page webhook,Landing Webinar,email,newsletter
+ROHAN SHARMA,ROHAN.SHARMA@ACMECORP.IO,+14158912201,Follow-up: also interested in Analytics dashboard,Q4 Enterprise Push,meta,paid_social
+Invalid Test Row,,,This row intentionally has no email or phone to test the error report,QA Test,csv,manual

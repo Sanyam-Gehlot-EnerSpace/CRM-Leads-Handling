@@ -43,14 +43,16 @@ function main() {
     process.exit(1);
   }
 
-  const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+  const isWin = process.platform === 'win32';
+  const cmd = isWin ? process.env.ComSpec || 'cmd.exe' : 'npm';
 
   for (const step of steps) {
     console.log(`\n==> Running "npm ${step.args.join(' ')}" in ${path.relative(rootDir, step.cwd) || '.'}`);
-    const result = spawnSync(npmBin, step.args, {
+    const spawnArgs = isWin ? ['/d', '/s', '/c', 'npm.cmd', ...step.args] : step.args;
+    const result = spawnSync(cmd, spawnArgs, {
       cwd: step.cwd,
       stdio: 'inherit',
-      shell: process.platform === 'win32',
+      shell: false,
     });
 
     if (result.status !== 0) {

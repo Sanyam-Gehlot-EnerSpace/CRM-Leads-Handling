@@ -29,16 +29,25 @@ export function useLeadStream({ enabled = true, onEvent } = {}) {
     const source = new EventSource(url);
 
     let highlightTimer = null;
+    let invalidateTimer = null;
+
+    const scheduleInvalidation = () => {
+      if (invalidateTimer) return;
+      invalidateTimer = setTimeout(() => {
+        invalidateTimer = null;
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+        queryClient.invalidateQueries({ queryKey: ['leads'] });
+        queryClient.invalidateQueries({ queryKey: ['sources'] });
+      }, 250);
+    };
 
     const handleLeadChange = (eventName) => (event) => {
       try {
         const data = JSON.parse(event.data);
         const lead = data?.lead;
 
-        // Refresh dashboard widgets and leads list cleanly
-        queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-        queryClient.invalidateQueries({ queryKey: ['leads'] });
-        queryClient.invalidateQueries({ queryKey: ['sources'] });
+        // Coalesce burst SSE events (e.g. CSV imports) so dashboard widgets refresh smoothly without request storms
+        scheduleInvalidation();
 
         if (lead?.id && (eventName === 'lead.created' || eventName === 'lead.merged')) {
           setLatestHighlightId(lead.id);
@@ -65,6 +74,7 @@ export function useLeadStream({ enabled = true, onEvent } = {}) {
 
     return () => {
       clearTimeout(highlightTimer);
+      clearTimeout(invalidateTimer);
       setConnected(false);
       source.close();
     };

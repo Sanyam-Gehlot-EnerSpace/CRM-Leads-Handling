@@ -47,7 +47,7 @@ export function Drawer({ open, onClose, title, subtitle = '', children }) {
             type="button"
             onClick={onClose}
             aria-label="Close drawer"
-            className="w-8 h-8 rounded-full bg-surface hover:bg-trackGrey flex items-center justify-center text-muted hover:text-ink transition-colors"
+            className="w-8 h-8 rounded-full bg-surface hover:bg-trackGrey flex items-center justify-center text-muted hover:text-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary"
           >
             <X className="w-4 h-4" />
           </button>

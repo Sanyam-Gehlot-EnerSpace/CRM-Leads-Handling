@@ -1,0 +1,420 @@
+/**
+ * FILE: client/src/components/leads/LeadDrawer.jsx
+ * PURPOSE (plain English): Slide-over inspector showing everything about one lead — contact details, pipeline status & owner controls, UTM attribution, raw webhook JSON, team notes, and the full audit timeline.
+ * TECHNICAL NOTES: Fetches `GET /api/leads/:id` on demand via TanStack Query and executes `PATCH /api/leads/:id` and `POST /api/leads/:id/notes` mutations with toast feedback and cache invalidation.
+ */
+
+import { memo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { format, isValid } from 'date-fns';
+import {
+  Activity,
+  ChevronDown,
+  ChevronRight,
+  Code2,
+  GitMerge,
+  Globe,
+  Mail,
+  MessageSquarePlus,
+  Phone,
+  Send,
+} from 'lucide-react';
+import { apiFetch } from '../../api/client.js';
+import {
+  Avatar,
+  Button,
+  Card,
+  Drawer,
+  Select,
+  Skeleton,
+  StatusBadge,
+  Textarea,
+  useToast,
+} from '../ui/index.js';
+import { STATUS_META } from '../../styles/tokens.js';
+
+const STATUS_KEYS = Object.keys(STATUS_META);
+
+/**
+ * Formats an ISO timestamp for drawer metadata, notes, and activity items.
+ * What: Parses timestamp and renders `MMM d, yyyy · h:mm a`.
+ * Why: Handles missing or malformed dates safely.
+ * Returns: Human-readable timestamp string.
+ */
+function formatDateTime(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return isValid(d) ? format(d, 'MMM d, yyyy · h:mm a') : '—';
+}
+
+/**
+ * Converts a database activity type and metadata payload into a readable sentence.
+ * What: Maps `created`, `merged`, `status_changed`, `assigned`, `note_added`, and `updated` into clear descriptions.
+ * Why: Makes the audit log immediately understandable to non-technical sales reps.
+ * Returns: Descriptive string.
+ */
+function describeActivity(activity) {
+  const meta = activity.meta || {};
+  switch (activity.type) {
+    case 'created':
+      return `Lead captured${meta.source ? ` via ${meta.source}` : ''}`;
+    case 'merged':
+      return `Duplicate submission merged${meta.matchedOn ? ` (matched on ${meta.matchedOn})` : ''}`;
+    case 'status_changed':
+      return `Status changed from ${meta.from || '—'} to ${meta.to || '—'}`;
+    case 'assigned':
+      return 'Lead owner updated';
+    case 'note_added':
+      return 'Added a team note';
+    case 'updated':
+      return 'Updated lead details';
+    default:
+      return activity.type?.replace(/_/g, ' ') || 'Activity recorded';
+  }
+}
+
+/**
+ * Lead detail slide-over drawer.
+ * What: Renders editable status/assignee controls, contact info, UTMs, collapsible raw payload, team notes, and activity timeline.
+ * Why: Completes the full lead lifecycle without leaving the Leads table or Kanban board.
+ * Returns: Memoized Drawer JSX element.
+ */
+export const LeadDrawer = memo(function LeadDrawer({ leadId, onClose, users = [] }) {
+  const queryClient = useQueryClient();
+  const { addToast } = useToast();
+  const [noteBody, setNoteBody] = useState('');
+  const [rawOpen, setRawOpen] = useState(false);
+
+  const detailQuery = useQuery({
+    queryKey: ['leads', 'detail', leadId],
+    queryFn: () => apiFetch(`/leads/${leadId}`),
+    enabled: Boolean(leadId),
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: (patch) =>
+      apiFetch(`/leads/${leadId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(patch),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['leads'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      addToast({ title: 'Lead updated', tone: 'success' });
+    },
+    onError: (err) => {
+      addToast({
+        title: 'Update failed',
+        description: err.message || 'Could not update lead',
+        tone: 'error',
+      });
+    },
+  });
+
+  const noteMutation = useMutation({
+    mutationFn: (body) =>
+      apiFetch(`/leads/${leadId}/notes`, {
+        method: 'POST',
+        body: JSON.stringify({ body }),
+      }),
+    onSuccess: () => {
+      setNoteBody('');
+      queryClient.invalidateQueries({ queryKey: ['leads', 'detail', leadId] });
+      addToast({ title: 'Note added', tone: 'success' });
+    },
+    onError: (err) => {
+      addToast({
+        title: 'Could not save note',
+        description: err.message || 'Please try again',
+        tone: 'error',
+      });
+    },
+  });
+
+  const lead = detailQuery.data?.lead || null;
+  const notes = detailQuery.data?.notes || [];
+  const activities = detailQuery.data?.activities || [];
+
+  const handleNoteSubmit = (e) => {
+    e.preventDefault();
+    const trimmed = noteBody.trim();
+    if (!trimmed) return;
+    noteMutation.mutate(trimmed);
+  };
+
+  return (
+    <Drawer
+      open={Boolean(leadId)}
+      onClose={onClose}
+      title={lead?.full_name || 'Lead Details'}
+      subtitle={lead ? `${lead.source_name || 'Direct'} · ${formatDateTime(lead.submitted_at)}` : ''}
+    >
+      {detailQuery.isLoading ? (
+        <div className="space-y-4">
+          <Skeleton className="h-24 w-full rounded-card" />
+          <Skeleton className="h-36 w-full rounded-card" />
+          <Skeleton className="h-40 w-full rounded-card" />
+        </div>
+      ) : detailQuery.isError || !lead ? (
+        <Card className="text-center py-8 space-y-3">
+          <p className="text-sm font-bold text-ink">Unable to load lead details</p>
+          <p className="text-xs text-muted">
+            {detailQuery.error?.message || 'This lead may have been removed.'}
+          </p>
+          <Button variant="secondary" size="sm" onClick={() => detailQuery.refetch()}>
+            Retry
+          </Button>
+        </Card>
+      ) : (
+        <div className="space-y-5">
+          {/* Quick Status & Assignee Controls */}
+          <Card className="p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Avatar name={lead.full_name} size="md" />
+                <div className="min-w-0">
+                  <p className="text-sm font-extrabold text-ink truncate">{lead.full_name}</p>
+                  <div className="mt-1 flex items-center gap-2">
+                    <StatusBadge status={lead.status} />
+                    {Number(lead.merged_count) > 0 && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-lavender/35 text-indigoPrimary text-[11px] font-bold">
+                        <GitMerge className="w-3 h-3" aria-hidden="true" />
+                        {lead.merged_count} merged
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-trackGrey/60">
+              <Select
+                id="drawer-status"
+                label="Pipeline Stage"
+                value={lead.status}
+                disabled={updateMutation.isPending}
+                onChange={(e) => updateMutation.mutate({ status: e.target.value })}
+              >
+                {STATUS_KEYS.map((key) => (
+                  <option key={key} value={key}>
+                    {STATUS_META[key].label}
+                  </option>
+                ))}
+              </Select>
+
+              <Select
+                id="drawer-assignee"
+                label="Assigned Owner"
+                value={lead.assigned_to || ''}
+                disabled={updateMutation.isPending}
+                onChange={(e) =>
+                  updateMutation.mutate({ assigned_to: e.target.value || null })
+                }
+              >
+                <option value="">Unassigned</option>
+                {users.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </Card>
+
+          {/* Contact & Inquiry Details */}
+          <Card className="p-4 space-y-3">
+            <h3 className="text-xs font-extrabold text-ink uppercase tracking-wider">
+              Contact &amp; Inquiry
+            </h3>
+            <div className="space-y-2 text-xs">
+              <div className="flex items-center gap-2.5">
+                <Mail className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />
+                {lead.email ? (
+                  <a
+                    href={`mailto:${lead.email}`}
+                    className="font-semibold text-indigoPrimary hover:underline truncate"
+                  >
+                    {lead.email}
+                  </a>
+                ) : (
+                  <span className="text-muted">No email provided</span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2.5">
+                <Phone className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />
+                {lead.phone_e164 || lead.phone_raw ? (
+                  <a
+                    href={`tel:${lead.phone_e164 || lead.phone_raw}`}
+                    className="font-semibold text-ink hover:text-indigoPrimary"
+                  >
+                    {lead.phone_e164 || lead.phone_raw}
+                  </a>
+                ) : (
+                  <span className="text-muted">No phone provided</span>
+                )}
+              </div>
+            </div>
+
+            {lead.message && (
+              <div className="mt-2 rounded-2xl bg-surface p-3 text-xs text-ink/90 whitespace-pre-line leading-relaxed">
+                {lead.message}
+              </div>
+            )}
+          </Card>
+
+          {/* Attribution & UTM Details */}
+          <Card className="p-4 space-y-3">
+            <div className="flex items-center gap-2">
+              <Globe className="w-4 h-4 text-indigoPrimary" aria-hidden="true" />
+              <h3 className="text-xs font-extrabold text-ink uppercase tracking-wider">
+                Attribution &amp; UTM
+              </h3>
+            </div>
+
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
+              <div>
+                <dt className="text-[11px] font-semibold text-muted">Source</dt>
+                <dd className="font-bold text-ink">{lead.source_name || 'Direct'}</dd>
+              </div>
+              <div>
+                <dt className="text-[11px] font-semibold text-muted">Campaign</dt>
+                <dd className="font-semibold text-ink truncate">{lead.campaign || '—'}</dd>
+              </div>
+              <div>
+                <dt className="text-[11px] font-semibold text-muted">UTM Source</dt>
+                <dd className="font-semibold text-ink truncate">{lead.utm_source || '—'}</dd>
+              </div>
+              <div>
+                <dt className="text-[11px] font-semibold text-muted">UTM Medium</dt>
+                <dd className="font-semibold text-ink truncate">{lead.utm_medium || '—'}</dd>
+              </div>
+              <div>
+                <dt className="text-[11px] font-semibold text-muted">UTM Campaign</dt>
+                <dd className="font-semibold text-ink truncate">{lead.utm_campaign || '—'}</dd>
+              </div>
+              <div>
+                <dt className="text-[11px] font-semibold text-muted">UTM Content / Term</dt>
+                <dd className="font-semibold text-ink truncate">
+                  {[lead.utm_content, lead.utm_term].filter(Boolean).join(' / ') || '—'}
+                </dd>
+              </div>
+            </dl>
+          </Card>
+
+          {/* Collapsible Raw Payload Viewer */}
+          <Card className="p-4">
+            <button
+              type="button"
+              onClick={() => setRawOpen((prev) => !prev)}
+              aria-expanded={rawOpen}
+              className="w-full flex items-center justify-between text-xs font-extrabold text-ink uppercase tracking-wider focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary rounded"
+            >
+              <span className="inline-flex items-center gap-2">
+                <Code2 className="w-4 h-4 text-indigoPrimary" aria-hidden="true" />
+                Raw Capture Payload
+              </span>
+              {rawOpen ? (
+                <ChevronDown className="w-4 h-4 text-muted" aria-hidden="true" />
+              ) : (
+                <ChevronRight className="w-4 h-4 text-muted" aria-hidden="true" />
+              )}
+            </button>
+
+            {rawOpen && (
+              <pre className="mt-3 p-3 rounded-2xl bg-ink text-white/90 text-[11px] overflow-x-auto max-h-60 leading-relaxed">
+                {JSON.stringify(lead.raw_payload || {}, null, 2)}
+              </pre>
+            )}
+          </Card>
+
+          {/* Team Notes */}
+          <Card className="p-4 space-y-3.5">
+            <div className="flex items-center gap-2">
+              <MessageSquarePlus className="w-4 h-4 text-indigoPrimary" aria-hidden="true" />
+              <h3 className="text-xs font-extrabold text-ink uppercase tracking-wider">
+                Team Notes ({notes.length})
+              </h3>
+            </div>
+
+            <form onSubmit={handleNoteSubmit} className="space-y-2.5">
+              <Textarea
+                id="new-lead-note"
+                rows={3}
+                value={noteBody}
+                onChange={(e) => setNoteBody(e.target.value)}
+                placeholder="Write a call summary, follow-up reminder, or qualification note..."
+              />
+              <div className="flex justify-end">
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={!noteBody.trim() || noteMutation.isPending}
+                >
+                  <Send className="w-3.5 h-3.5" aria-hidden="true" />
+                  {noteMutation.isPending ? 'Saving...' : 'Add Note'}
+                </Button>
+              </div>
+            </form>
+
+            {notes.length === 0 ? (
+              <p className="text-xs text-muted">No notes yet. Add the first update above.</p>
+            ) : (
+              <ul className="space-y-2.5 pt-2 border-t border-trackGrey/60">
+                {notes.map((note) => (
+                  <li key={note.id} className="rounded-2xl bg-surface p-3 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <div className="flex items-center gap-2">
+                        <Avatar
+                          name={note.author_name || 'Team'}
+                          src={note.author_avatar}
+                          size="sm"
+                          className="w-5 h-5 text-[9px]"
+                        />
+                        <span className="font-bold text-ink">{note.author_name || 'Team Member'}</span>
+                      </div>
+                      <span className="text-muted">{formatDateTime(note.created_at)}</span>
+                    </div>
+                    <p className="text-xs text-ink/90 whitespace-pre-line leading-relaxed">
+                      {note.body}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+
+          {/* Activity Timeline */}
+          <Card className="p-4 space-y-3">
+            <div className="flex items-center gap-2">
+              <Activity className="w-4 h-4 text-indigoPrimary" aria-hidden="true" />
+              <h3 className="text-xs font-extrabold text-ink uppercase tracking-wider">
+                Activity Timeline
+              </h3>
+            </div>
+
+            {activities.length === 0 ? (
+              <p className="text-xs text-muted">No recorded activity yet.</p>
+            ) : (
+              <ol className="space-y-3 border-l-2 border-trackGrey pl-4 ml-1.5">
+                {activities.map((act) => (
+                  <li key={act.id} className="relative text-xs">
+                    <span
+                      className="absolute -left-[21px] top-1 w-2.5 h-2.5 rounded-full bg-indigoPrimary ring-4 ring-white"
+                      aria-hidden="true"
+                    />
+                    <p className="font-semibold text-ink">{describeActivity(act)}</p>
+                    <p className="text-[11px] text-muted mt-0.5">
+                      {act.actor_name ? `${act.actor_name} · ` : ''}
+                      {formatDateTime(act.created_at)}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Card>
+        </div>
+      )}
+    </Drawer>
+  );
+});

@@ -1,0 +1,58 @@
+# FILE: docker-compose.prod.yml
+# PURPOSE (plain English): Runs the entire LeadPulse stack (PostgreSQL 15, Express API, and Nginx React frontend) in production-ready containers with one command.
+# TECHNICAL NOTES: Set JWT_SECRET and POSTGRES_PASSWORD in your environment before running `docker compose -f docker-compose.prod.yml up -d --build`.
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: leadpulse_postgres_prod
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-leaduser}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_in_prod}
+      POSTGRES_DB: ${POSTGRES_DB:-lead_platform}
+    volumes:
+      - postgres_prod_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-leaduser} -d ${POSTGRES_DB:-lead_platform}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: leadpulse_server_prod
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgres://${POSTGRES_USER:-leaduser}:${POSTGRES_PASSWORD:-change_me_in_prod}@postgres:5432/${POSTGRES_DB:-lead_platform}
+      JWT_SECRET: ${JWT_SECRET:-replace-with-a-strong-random-32-char-secret}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080}
+      DEDUP_WINDOW_DAYS: ${DEDUP_WINDOW_DAYS:-30}
+      DEFAULT_COUNTRY: ${DEFAULT_COUNTRY:-US}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - "${API_PORT:-4000}:4000"
+
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api}
+    container_name: leadpulse_client_prod
+    restart: unless-stopped
+    depends_on:
+      - server
+    ports:
+      - "${WEB_PORT:-8080}:80"
+
+volumes:
+  postgres_prod_data:

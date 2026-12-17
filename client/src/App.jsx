@@ -4,6 +4,7 @@
  * TECHNICAL NOTES: Wraps tree in TanStack QueryClientProvider, Framer MotionConfig (`reducedMotion="user"`), AuthProvider, ToastProvider, and BrowserRouter.
  */
 
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MotionConfig } from 'framer-motion';
@@ -11,12 +12,44 @@ import { AuthProvider, useAuth } from './api/authContext.jsx';
 import { ToastProvider, Skeleton } from './components/ui/index.js';
 import { AppShell } from './components/layout/AppShell.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
-import { DashboardPage } from './pages/DashboardPage.jsx';
-import { LeadsPage } from './pages/LeadsPage.jsx';
-import { SourcesPage } from './pages/SourcesPage.jsx';
-import { ImportPage } from './pages/ImportPage.jsx';
-import { AnalyticsPage } from './pages/AnalyticsPage.jsx';
-import { SettingsPage } from './pages/SettingsPage.jsx';
+
+const DashboardPage = lazy(() =>
+  import('./pages/DashboardPage.jsx').then((m) => ({ default: m.DashboardPage }))
+);
+const LeadsPage = lazy(() =>
+  import('./pages/LeadsPage.jsx').then((m) => ({ default: m.LeadsPage }))
+);
+const SourcesPage = lazy(() =>
+  import('./pages/SourcesPage.jsx').then((m) => ({ default: m.SourcesPage }))
+);
+const ImportPage = lazy(() =>
+  import('./pages/ImportPage.jsx').then((m) => ({ default: m.ImportPage }))
+);
+const AnalyticsPage = lazy(() =>
+  import('./pages/AnalyticsPage.jsx').then((m) => ({ default: m.AnalyticsPage }))
+);
+const SettingsPage = lazy(() =>
+  import('./pages/SettingsPage.jsx').then((m) => ({ default: m.SettingsPage }))
+);
+
+/**
+ * Lightweight route transition fallback shown while lazy page chunks load.
+ * What: Renders calm pulsing skeleton bars inside the content area.
+ * Why: Keeps route code-splitting smooth with zero layout flash.
+ * Returns: Skeleton wrapper JSX.
+ */
+function PageLoader() {
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Skeleton key={i} className="h-36 rounded-card" />
+        ))}
+      </div>
+      <Skeleton className="h-72 rounded-card" />
+    </div>
+  );
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -64,8 +97,11 @@ function ProtectedRoute({ children }) {
  */
 function PublicOnlyRoute({ children }) {
   const { user, loading } = useAuth();
+  const location = useLocation();
   if (!loading && user) {
-    return <Navigate to="/" replace />;
+    const from = location.state?.from;
+    const target = from ? `${from.pathname}${from.search || ''}` : '/';
+    return <Navigate to={target} replace />;
   }
   return children;
 }
@@ -99,12 +135,54 @@ export default function App() {
                     </ProtectedRoute>
                   }
                 >
-                  <Route index element={<DashboardPage />} />
-                  <Route path="/leads" element={<LeadsPage />} />
-                  <Route path="/sources" element={<SourcesPage />} />
-                  <Route path="/import" element={<ImportPage />} />
-                  <Route path="/analytics" element={<AnalyticsPage />} />
-                  <Route path="/settings" element={<SettingsPage />} />
+                  <Route
+                    index
+                    element={
+                      <Suspense fallback={<PageLoader />}>
+                        <DashboardPage />
+                      </Suspense>
+                    }
+                  />
+                  <Route
+                    path="/leads"
+                    element={
+                      <Suspense fallback={<PageLoader />}>
+                        <LeadsPage />
+                      </Suspense>
+                    }
+                  />
+                  <Route
+                    path="/sources"
+                    element={
+                      <Suspense fallback={<PageLoader />}>
+                        <SourcesPage />
+                      </Suspense>
+                    }
+                  />
+                  <Route
+                    path="/import"
+                    element={
+                      <Suspense fallback={<PageLoader />}>
+                        <ImportPage />
+                      </Suspense>
+                    }
+                  />
+                  <Route
+                    path="/analytics"
+                    element={
+                      <Suspense fallback={<PageLoader />}>
+                        <AnalyticsPage />
+                      </Suspense>
+                    }
+                  />
+                  <Route
+                    path="/settings"
+                    element={
+                      <Suspense fallback={<PageLoader />}>
+                        <SettingsPage />
+                      </Suspense>
+                    }
+                  />
                 </Route>
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
