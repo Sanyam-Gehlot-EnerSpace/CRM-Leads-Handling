@@ -1,0 +1,25 @@
+{
+  "name": "lead-platform",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Multi-Lead Capture & Display Platform monorepo",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "install:all": "node scripts/run-workspaces.js install",
+    "dev": "concurrently -n API,WEB -c blue,green \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
+    "lint": "node scripts/run-workspaces.js lint",
+    "format": "prettier --write \"server/src/**/*.js\" \"client/src/**/*.{js,jsx}\" \"scripts/**/*.js\"",
+    "test": "node scripts/run-workspaces.js test",
+    "smoke": "node scripts/smoke-test.js",
+    "db:migrate": "npm --prefix server run db:migrate",
+    "db:migrate:down": "npm --prefix server run db:migrate:down",
+    "db:seed": "npm --prefix server run db:seed"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "prettier": "^3.4.2"
+  }
+}
