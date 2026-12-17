@@ -1,0 +1,150 @@
+<!--
+  FILE: examples/embed-form.html
+  PURPOSE (plain English): A ready-to-use sample webpage showing how any external website or landing page can send contact form submissions straight into LeadPulse.
+  TECHNICAL NOTES: Uses browser fetch() with the seeded `website-form` demo API key (`lp_demo_website_key_001`) and captures UTM parameters from the page URL automatically.
+-->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LeadPulse Embeddable Form Example</title>
+    <style>
+      body {
+        font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+        background: linear-gradient(135deg, #c9ccfa 0%, #bfe3e6 100%);
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0;
+        padding: 24px;
+        color: #1e2140;
+      }
+      .card {
+        background: rgba(255, 255, 255, 0.94);
+        border-radius: 24px;
+        padding: 32px;
+        max-width: 440px;
+        width: 100%;
+        box-shadow: 0 18px 40px -16px rgba(30, 33, 64, 0.16);
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 22px;
+      }
+      p.sub {
+        margin: 0 0 20px;
+        color: #8a8fa8;
+        font-size: 14px;
+      }
+      label {
+        display: block;
+        font-size: 12px;
+        font-weight: 600;
+        margin-bottom: 6px;
+        color: #1e2140;
+      }
+      input,
+      textarea {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 10px 14px;
+        border: 1px solid #e1e4f0;
+        border-radius: 14px;
+        font-size: 14px;
+        margin-bottom: 14px;
+        font-family: inherit;
+      }
+      button {
+        width: 100%;
+        padding: 12px;
+        border: 0;
+        border-radius: 14px;
+        background: #3b3f9e;
+        color: #fff;
+        font-weight: 600;
+        font-size: 14px;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: wait;
+      }
+      .status {
+        margin-top: 12px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>Book a Product Demo</h1>
+      <p class="sub">Submissions go straight into your live LeadPulse dashboard.</p>
+      <form id="demo-lead-form">
+        <label for="full_name">Full Name *</label>
+        <input id="full_name" name="full_name" placeholder="Jordan Taylor" required />
+
+        <label for="email">Work Email *</label>
+        <input id="email" name="email" type="email" placeholder="jordan@company.com" required />
+
+        <label for="phone">Phone Number</label>
+        <input id="phone" name="phone" placeholder="+1 415 555 0144" />
+
+        <label for="message">How can we help?</label>
+        <textarea id="message" name="message" rows="3" placeholder="Tell us about your team..."></textarea>
+
+        <button id="submit-btn" type="submit">Send Inquiry</button>
+        <div id="form-status" class="status"></div>
+      </form>
+    </div>
+
+    <script>
+      const API_URL = 'http://localhost:4000/api/capture/website-form';
+      const API_KEY = 'lp_demo_website_key_001';
+
+      document.getElementById('demo-lead-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const btn = document.getElementById('submit-btn');
+        const statusEl = document.getElementById('form-status');
+        const params = new URLSearchParams(window.location.search);
+
+        const payload = {
+          ...Object.fromEntries(new FormData(event.target).entries()),
+          campaign: params.get('utm_campaign') || 'Website Embed Example',
+          utm_source: params.get('utm_source') || 'website',
+          utm_medium: params.get('utm_medium') || 'embed_form',
+          utm_campaign: params.get('utm_campaign') || 'direct_demo',
+        };
+
+        btn.disabled = true;
+        statusEl.textContent = 'Sending...';
+        statusEl.style.color = '#8A8FA8';
+
+        try {
+          const response = await fetch(API_URL, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-api-key': API_KEY,
+            },
+            body: JSON.stringify(payload),
+          });
+          const data = await response.json();
+          if (!response.ok) {
+            throw new Error(data?.error?.message || 'Submission failed');
+          }
+          statusEl.textContent = `Submitted! Lead ID: ${data.lead.id} (${data.action})`;
+          statusEl.style.color = '#2E7D32';
+          event.target.reset();
+        } catch (err) {
+          statusEl.textContent = err.message;
+          statusEl.style.color = '#C62828';
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>
