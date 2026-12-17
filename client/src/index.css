@@ -1,24 +1,138 @@
 /**
  * FILE: client/src/index.css
- * PURPOSE (plain English): Sets the base page styling, pastel gradient background, and typography defaults for the app.
- * TECHNICAL NOTES: Imports Tailwind directives and defines helper classes for frosted glass panels and scrollbar polish.
+ * PURPOSE (plain English): Defines the Light, Dark, and WCAG AAA High-Contrast themes, frosted glass panel styling, typography scaling, and accessible focus rings.
+ * TECHNICAL NOTES: Theme variables live on `:root` / `[data-theme='...']` so Tailwind tokens and Recharts components adapt dynamically without flicker.
  */
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+:root,
+[data-theme='light'] {
+  --indigo-rgb: 59 63 158;
+  --green-rgb: 143 209 138;
+  --lavender-rgb: 185 189 247;
+  --sky-rgb: 140 196 248;
+  --peach-rgb: 247 201 139;
+  --track-rgb: 232 234 242;
+  --surface-rgb: 243 245 252;
+  --card-rgb: 255 255 255;
+  --ink-rgb: 30 33 64;
+  --muted-rgb: 108 114 143;
+  --panel-bg: rgba(243, 245, 252, 0.88);
+  --body-bg: linear-gradient(135deg, #c9ccfa 0%, #dbe4fa 45%, #bfe3e6 100%);
+  --card-border: rgba(255, 255, 255, 0.8);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --indigo-rgb: 129 140 248;
+  --green-rgb: 110 211 128;
+  --lavender-rgb: 139 145 232;
+  --sky-rgb: 96 175 245;
+  --peach-rgb: 245 184 107;
+  --track-rgb: 46 53 88;
+  --surface-rgb: 20 24 44;
+  --card-rgb: 29 34 61;
+  --ink-rgb: 241 245 249;
+  --muted-rgb: 162 170 198;
+  --panel-bg: rgba(20, 24, 44, 0.92);
+  --body-bg: linear-gradient(135deg, #0f1326 0%, #161d38 50%, #102533 100%);
+  --card-border: rgba(255, 255, 255, 0.1);
+}
+
+[data-theme='high-contrast'] {
+  color-scheme: dark;
+  --indigo-rgb: 255 230 0;
+  --green-rgb: 107 255 139;
+  --lavender-rgb: 210 215 255;
+  --sky-rgb: 122 215 255;
+  --peach-rgb: 255 190 92;
+  --track-rgb: 64 64 64;
+  --surface-rgb: 10 10 10;
+  --card-rgb: 0 0 0;
+  --ink-rgb: 255 255 255;
+  --muted-rgb: 224 224 224;
+  --panel-bg: #000000;
+  --body-bg: #000000;
+  --card-border: #ffffff;
+}
+
+[data-large-font='true'] {
+  font-size: 18px;
+}
+
 @layer base {
   body {
     font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
-    background: linear-gradient(135deg, #c9ccfa 0%, #dbe4fa 45%, #bfe3e6 100%);
+    background: var(--body-bg);
     min-height: 100vh;
-    color: #1e2140;
+    color: rgb(var(--ink-rgb));
   }
 }
 
 .glass-panel {
-  background: rgba(243, 245, 252, 0.88);
+  background: var(--panel-bg);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
+}
+
+/* Adapt translucent white surfaces seamlessly in Dark mode */
+[data-theme='dark'] .bg-white,
+[data-theme='dark'] .bg-white\/95,
+[data-theme='dark'] .bg-white\/90,
+[data-theme='dark'] .bg-white\/85,
+[data-theme='dark'] .bg-white\/80 {
+  background-color: rgba(29, 34, 61, 0.96);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+[data-theme='dark'] .hover\:bg-white:hover,
+[data-theme='dark'] .hover\:bg-white\/80:hover {
+  background-color: rgba(38, 45, 78, 0.98);
+}
+
+[data-theme='dark'] .border-white,
+[data-theme='dark'] .border-white\/80,
+[data-theme='dark'] .border-white\/70 {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+/* High Contrast WCAG AAA overrides: zero blur/translucency, solid borders, strong yellow focus outlines */
+[data-theme='high-contrast'] .glass-panel,
+[data-theme='high-contrast'] .backdrop-blur-md,
+[data-theme='high-contrast'] .backdrop-blur-xs {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+[data-theme='high-contrast'] .bg-white,
+[data-theme='high-contrast'] .bg-white\/95,
+[data-theme='high-contrast'] .bg-white\/90,
+[data-theme='high-contrast'] .bg-white\/85,
+[data-theme='high-contrast'] .bg-white\/80,
+[data-theme='high-contrast'] .bg-surface {
+  background-color: #000000;
+}
+
+[data-theme='high-contrast'] .bg-indigoPrimary {
+  color: #000000 !important;
+}
+
+[data-theme='high-contrast'] .border,
+[data-theme='high-contrast'] .border-white,
+[data-theme='high-contrast'] .border-white\/80,
+[data-theme='high-contrast'] .border-white\/70,
+[data-theme='high-contrast'] .border-trackGrey,
+[data-theme='high-contrast'] .border-trackGrey\/70,
+[data-theme='high-contrast'] .border-trackGrey\/80,
+[data-theme='high-contrast'] .border-trackGrey\/90 {
+  border-width: 2px;
+  border-color: #ffffff;
+}
+
+[data-theme='high-contrast'] *:focus-visible {
+  outline: 3px solid #ffe600 !important;
+  outline-offset: 2px !important;
 }

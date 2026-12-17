@@ -3,7 +3,26 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>LeadPulse — Multi-Lead Capture & Display Platform</title>
+    <title>LeadPulse — Multi-Lead Capture &amp; Display Platform</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('leadpulse_theme');
+          var theme =
+            saved === 'light' || saved === 'dark' || saved === 'high-contrast'
+              ? saved
+              : window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+              ? 'dark'
+              : 'light';
+          document.documentElement.setAttribute('data-theme', theme);
+          if (localStorage.getItem('leadpulse_large_font') === 'true') {
+            document.documentElement.setAttribute('data-large-font', 'true');
+          }
+        } catch (_e) {
+          document.documentElement.setAttribute('data-theme', 'light');
+        }
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

@@ -10,6 +10,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Avatar, Card, Drawer, Segmented, StatusBadge } from './index.js';
 import { AuthProvider } from '../../api/authContext.jsx';
+import { ThemeProvider, useTheme } from '../../styles/themeContext.jsx';
 import { LoginPage } from '../../pages/LoginPage.jsx';
 
 describe('Phase 6 — UI Kit & Login Shell', () => {
@@ -75,5 +76,37 @@ describe('Phase 6 — UI Kit & Login Shell', () => {
     fireEvent.click(screen.getByRole('button', { name: /sign in to dashboard/i }));
     expect(await screen.findByText(/enter a valid email address/i)).toBeInTheDocument();
     expect(await screen.findByText(/password must be at least 6 characters/i)).toBeInTheDocument();
+  });
+
+  it('switches themes (light, dark, high-contrast) and large-font accessibility flag', () => {
+    function ThemeProbe() {
+      const { theme, setTheme, largeFont, toggleLargeFont } = useTheme();
+      return (
+        <div>
+          <span data-testid="theme-val">{theme}</span>
+          <span data-testid="font-val">{String(largeFont)}</span>
+          <button type="button" onClick={() => setTheme('high-contrast')}>
+            Set HC
+          </button>
+          <button type="button" onClick={toggleLargeFont}>
+            Toggle Font
+          </button>
+        </div>
+      );
+    }
+
+    render(
+      <ThemeProvider>
+        <ThemeProbe />
+      </ThemeProvider>
+    );
+
+    fireEvent.click(screen.getByText('Set HC'));
+    expect(screen.getByTestId('theme-val')).toHaveTextContent('high-contrast');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('high-contrast');
+
+    fireEvent.click(screen.getByText('Toggle Font'));
+    expect(screen.getByTestId('font-val')).toHaveTextContent('true');
+    expect(document.documentElement.getAttribute('data-large-font')).toBe('true');
   });
 });

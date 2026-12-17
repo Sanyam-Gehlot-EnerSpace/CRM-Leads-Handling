@@ -16,7 +16,8 @@ import {
 } from 'recharts';
 import { BarChart3 } from 'lucide-react';
 import { Card, EmptyState, Segmented, Skeleton } from '../ui/index.js';
-import { COLORS } from '../../styles/tokens.js';
+import { getChartColors } from '../../styles/tokens.js';
+import { useTheme } from '../../styles/themeContext.jsx';
 
 const RANGE_OPTIONS = [
   { value: 'week', label: 'Week' },
@@ -111,6 +112,8 @@ export const LeadsBarChart = memo(function LeadsBarChart({
   );
 
   const reducedMotion = prefersReducedMotion();
+  const { theme } = useTheme();
+  const chartColors = getChartColors(theme);
 
   return (
     <Card className="flex flex-col h-full">
@@ -163,21 +166,21 @@ export const LeadsBarChart = memo(function LeadsBarChart({
             >
               <CartesianGrid
                 vertical={false}
-                stroke={COLORS.trackGrey}
+                stroke={chartColors.trackGrey}
                 strokeDasharray="4 4"
               />
               <XAxis
                 dataKey="label"
                 axisLine={false}
                 tickLine={false}
-                tick={{ fill: COLORS.muted, fontSize: 11, fontWeight: 600 }}
+                tick={{ fill: chartColors.muted, fontSize: 11, fontWeight: 600 }}
                 dy={8}
               />
               <YAxis
                 axisLine={false}
                 tickLine={false}
                 allowDecimals={false}
-                tick={{ fill: COLORS.muted, fontSize: 11, fontWeight: 600 }}
+                tick={{ fill: chartColors.muted, fontSize: 11, fontWeight: 600 }}
               />
               <Tooltip
                 cursor={{ fill: 'rgba(185, 189, 247, 0.14)', radius: 12 }}
@@ -186,7 +189,7 @@ export const LeadsBarChart = memo(function LeadsBarChart({
               <Bar
                 dataKey="converted"
                 stackId="leads"
-                fill={COLORS.accentGreen}
+                fill={chartColors.accentGreen}
                 radius={[8, 8, 8, 8]}
                 isAnimationActive={!reducedMotion}
                 animationDuration={450}
@@ -194,7 +197,7 @@ export const LeadsBarChart = memo(function LeadsBarChart({
               <Bar
                 dataKey="remaining"
                 stackId="leads"
-                fill={COLORS.trackGrey}
+                fill={chartColors.trackGrey}
                 radius={[8, 8, 0, 0]}
                 isAnimationActive={!reducedMotion}
                 animationDuration={450}

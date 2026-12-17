@@ -1,20 +1,31 @@
 /**
  * FILE: client/src/components/ui/Badge.jsx
- * PURPOSE (plain English): Displays small colored pill labels for lead pipeline stages (New, Contacted, Qualified, Converted, Lost) or channel tags.
- * TECHNICAL NOTES: Uses STATUS_META color mappings from `styles/tokens.js`.
+ * PURPOSE (plain English): Displays small colored pill labels with semantic icons for lead pipeline stages (New, Contacted, Qualified, Converted, Lost) or channel tags.
+ * TECHNICAL NOTES: Uses STATUS_META color mappings and pairs every status with a distinct icon so status never relies on color alone.
  */
 
 import clsx from 'clsx';
+import { CheckCircle2, PhoneCall, Sparkles, Star, XCircle } from 'lucide-react';
 import { STATUS_META } from '../../styles/tokens.js';
+
+const STATUS_ICONS = {
+  sparkles: Sparkles,
+  phone: PhoneCall,
+  star: Star,
+  check: CheckCircle2,
+  x: XCircle,
+};
 
 /**
  * Status pill badge component.
- * What: Renders a subtle colored pill with a status dot and human label.
- * Why: Lets team members scan lead stages instantly in tables, Kanban cards, and drawers.
+ * What: Renders a colored pill with a semantic icon and human label.
+ * Why: Ensures accessibility in High Contrast and color-blind viewing modes alongside visual scannability.
  * Returns: Styled `<span>` badge.
  */
 export function StatusBadge({ status, className = '' }) {
   const meta = STATUS_META[status] || STATUS_META.new;
+  const IconComp = STATUS_ICONS[meta.icon] || Sparkles;
+
   return (
     <span
       className={clsx(
@@ -24,7 +35,7 @@ export function StatusBadge({ status, className = '' }) {
         className
       )}
     >
-      <span className={clsx('w-1.5 h-1.5 rounded-full', meta.dot)} aria-hidden="true" />
+      <IconComp className="w-3 h-3 shrink-0" aria-hidden="true" />
       {meta.label}
     </span>
   );
@@ -38,10 +49,10 @@ export function StatusBadge({ status, className = '' }) {
  */
 export function Badge({ children, tone = 'neutral', className = '' }) {
   const tones = {
-    neutral: 'bg-surface text-muted',
-    indigo: 'bg-[#EEF0FF] text-indigoPrimary',
-    green: 'bg-[#EAF8E8] text-[#2D7A2A]',
-    peach: 'bg-[#FFF3E0] text-[#A66316]',
+    neutral: 'bg-surface text-muted [data-theme=high-contrast]_&:border-2 [data-theme=high-contrast]_&:border-white',
+    indigo: 'bg-indigoPrimary/12 text-indigoPrimary [data-theme=high-contrast]_&:border-2 [data-theme=high-contrast]_&:border-white',
+    green: 'bg-[#EAF8E8] text-[#246A21] [data-theme=dark]_&:bg-[#1E4627] [data-theme=dark]_&:text-[#8FD18A] [data-theme=high-contrast]_&:bg-black [data-theme=high-contrast]_&:text-[#6BFF8B] [data-theme=high-contrast]_&:border-2 [data-theme=high-contrast]_&:border-white',
+    peach: 'bg-[#FFF3E0] text-[#A66316] [data-theme=dark]_&:bg-[#4A361A] [data-theme=dark]_&:text-[#F7C98B] [data-theme=high-contrast]_&:bg-black [data-theme=high-contrast]_&:text-[#FFBE5C] [data-theme=high-contrast]_&:border-2 [data-theme=high-contrast]_&:border-white',
   };
   return (
     <span

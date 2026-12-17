@@ -16,7 +16,8 @@ import {
 } from 'recharts';
 import clsx from 'clsx';
 import { Card } from '../ui/index.js';
-import { COLORS } from '../../styles/tokens.js';
+import { COLORS, getChartColors } from '../../styles/tokens.js';
+import { useTheme } from '../../styles/themeContext.jsx';
 
 /**
  * Checks whether the user prefers reduced motion in OS/browser settings.
@@ -104,7 +105,7 @@ function SparkTooltip({ active, payload, suffix = '' }) {
  * Why: Avoids heavy chart overhead for a simple radial gauge while matching the reference UI.
  * Returns: SVG JSX element.
  */
-function SemiCircleGauge({ percentage = 0, color = COLORS.accentGreen }) {
+function SemiCircleGauge({ percentage = 0, color = COLORS.accentGreen, chartColors = COLORS }) {
   const clamped = Math.max(0, Math.min(100, Number(percentage) || 0));
   const radius = 34;
   const strokeWidth = 9;
@@ -117,7 +118,7 @@ function SemiCircleGauge({ percentage = 0, color = COLORS.accentGreen }) {
         <path
           d="M 10 46 A 34 34 0 0 1 78 46"
           fill="none"
-          stroke={COLORS.trackGrey}
+          stroke={chartColors.trackGrey}
           strokeWidth={strokeWidth}
           strokeLinecap="round"
         />
@@ -131,7 +132,7 @@ function SemiCircleGauge({ percentage = 0, color = COLORS.accentGreen }) {
           strokeDashoffset={dashOffset}
           className="transition-[stroke-dashoffset] duration-500 ease-out motion-reduce:transition-none"
         />
-        <circle cx="44" cy="46" r="3" fill={COLORS.indigoPrimary} opacity="0.25" />
+        <circle cx="44" cy="46" r="3" fill={chartColors.indigoPrimary} opacity="0.3" />
       </svg>
     </div>
   );
@@ -156,6 +157,8 @@ export const KpiCard = memo(function KpiCard({
   subtitle = null,
 }) {
   const gradientId = useId();
+  const { theme } = useTheme();
+  const chartColors = getChartColors(theme);
   const animatedValue = useCountUp(value, decimals);
   const formattedValue =
     decimals > 0
@@ -218,7 +221,7 @@ export const KpiCard = memo(function KpiCard({
                   {series.map((entry, idx) => (
                     <Cell
                       key={`${entry.label}-${idx}`}
-                      fill={idx === series.length - 1 ? accentColor : COLORS.lavender}
+                      fill={idx === series.length - 1 ? accentColor : chartColors.lavender}
                       fillOpacity={idx === series.length - 1 ? 1 : 0.65}
                     />
                   ))}
@@ -254,7 +257,9 @@ export const KpiCard = memo(function KpiCard({
           </div>
         )}
 
-        {variant === 'gauge' && <SemiCircleGauge percentage={value} color={accentColor} />}
+        {variant === 'gauge' && (
+          <SemiCircleGauge percentage={value} color={accentColor} chartColors={chartColors} />
+        )}
       </div>
     </Card>
   );
