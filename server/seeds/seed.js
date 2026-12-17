@@ -161,7 +161,7 @@ async function runSeed() {
   await withTransaction(async (client) => {
     // Clear existing rows cleanly in dependency order
     await client.query(
-      'TRUNCATE TABLE lead_notes, lead_activities, import_jobs, leads, sources, users RESTART IDENTITY CASCADE'
+      'TRUNCATE TABLE notifications, lead_notes, lead_activities, import_jobs, leads, sources, users RESTART IDENTITY CASCADE'
     );
 
     await client.query(
@@ -395,7 +395,30 @@ async function runSeed() {
           ]
         );
       }
+
+      // Seed initial notifications for recent leads so the Notifications page is populated
+      if (i < 8) {
+        await client.query(
+          `INSERT INTO notifications (user_id, type, title, body, lead_id, is_read, created_at)
+           VALUES ($1, 'lead_assigned', $2, $3, $4, $5, $6)`,
+          [
+            assignee.id,
+            `New lead assigned: ${fullName}`,
+            `Captured via ${source.name}.`,
+            leadId,
+            i >= 4,
+            submittedAt.toISOString(),
+          ]
+        );
+      }
     }
+
+    // Seed one unread welcome/summary notification for Admin
+    await client.query(
+      `INSERT INTO notifications (user_id, type, title, body, is_read)
+       VALUES ($1, 'import_completed', 'Workspace demo dataset loaded', '300 multi-channel leads across 5 sources are ready to inspect.', false)`,
+      [insertedUsers[0].id]
+    );
 
     console.log('Seeded 4 users, 5 sources, and 300 leads successfully.');
     console.log('Demo login: admin@leadpulse.io / Password123!');

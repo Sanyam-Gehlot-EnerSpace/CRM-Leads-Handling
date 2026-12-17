@@ -38,6 +38,7 @@ export function useLeadStream({ enabled = true, onEvent } = {}) {
         queryClient.invalidateQueries({ queryKey: ['dashboard'] });
         queryClient.invalidateQueries({ queryKey: ['leads'] });
         queryClient.invalidateQueries({ queryKey: ['sources'] });
+        queryClient.invalidateQueries({ queryKey: ['notifications'] });
       }, 250);
     };
 
@@ -67,6 +68,9 @@ export function useLeadStream({ enabled = true, onEvent } = {}) {
     source.addEventListener('lead.created', handleLeadChange('lead.created'));
     source.addEventListener('lead.merged', handleLeadChange('lead.merged'));
     source.addEventListener('lead.updated', handleLeadChange('lead.updated'));
+    source.addEventListener('notification.created', () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    });
 
     source.onerror = () => {
       setConnected(false);
