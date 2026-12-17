@@ -17,6 +17,8 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
 } from '../repositories/notificationRepository.js';
+import { generateDueTaskNotificationsForUser } from '../repositories/taskRepository.js';
+import { detectAndNotifySlaBreaches } from './slaService.js';
 
 /**
  * Persists a notification and pushes a live SSE update to the target user.
@@ -38,7 +40,11 @@ export async function createAndPushNotification({ userId, type, title, body = nu
  * Returns: `{ notifications, unreadCount, pagination }`.
  */
 export async function getUserNotifications(userId, { page = 1, limit = 20, filter = 'all' } = {}) {
-  await generateDueFollowUpNotificationsForUser(userId);
+  await Promise.all([
+    generateDueFollowUpNotificationsForUser(userId),
+    generateDueTaskNotificationsForUser(userId),
+    detectAndNotifySlaBreaches().catch(() => {}),
+  ]);
   const { notifications, total, unreadCount } = await listNotificationsForUser(userId, {
     page,
     limit,
@@ -64,7 +70,11 @@ export async function getUserNotifications(userId, { page = 1, limit = 20, filte
  * Returns: `{ unreadCount }`.
  */
 export async function getUserUnreadCount(userId) {
-  await generateDueFollowUpNotificationsForUser(userId);
+  await Promise.all([
+    generateDueFollowUpNotificationsForUser(userId),
+    generateDueTaskNotificationsForUser(userId),
+    detectAndNotifySlaBreaches().catch(() => {}),
+  ]);
   const unreadCount = await countUnreadNotifications(userId);
   return { unreadCount };
 }

@@ -40,6 +40,9 @@ const AuditLogsPage = lazy(() =>
 const NotificationsPage = lazy(() =>
   import('./pages/NotificationsPage.jsx').then((m) => ({ default: m.NotificationsPage }))
 );
+const TasksPage = lazy(() =>
+  import('./pages/TasksPage.jsx').then((m) => ({ default: m.TasksPage }))
+);
 
 /**
  * Route guard restricting page access to users holding the required permission.
@@ -172,6 +175,14 @@ export default function App() {
                     element={
                       <Suspense fallback={<PageLoader />}>
                         <LeadsPage />
+                      </Suspense>
+                    }
+                  />
+                  <Route
+                    path="/tasks"
+                    element={
+                      <Suspense fallback={<PageLoader />}>
+                        <TasksPage />
                       </Suspense>
                     }
                   />

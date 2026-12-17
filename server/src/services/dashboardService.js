@@ -13,6 +13,7 @@ import {
   fetchSourceDistribution,
   fetchTimelineSeries,
 } from '../repositories/dashboardRepository.js';
+import { detectAndNotifySlaBreaches, getSlaMetrics } from './slaService.js';
 
 const DONUT_PALETTE = ['#3B3F9E', '#8FD18A', '#8CC4F8', '#B9BDF7', '#F7C98B', '#9CA3AF'];
 
@@ -50,7 +51,11 @@ function calcPercentChange(current, prev) {
  */
 export async function getDashboardKpis(actor = null) {
   const assignedTo = resolveDashboardScope(actor);
-  const { summary, dailySpark, weeklyBars } = await fetchKpiAggregates(assignedTo);
+  await detectAndNotifySlaBreaches().catch(() => {});
+  const [{ summary, dailySpark, weeklyBars }, sla] = await Promise.all([
+    fetchKpiAggregates(assignedTo),
+    getSlaMetrics(assignedTo),
+  ]);
 
   const total = summary.total_leads || 0;
   const totalTrend = calcPercentChange(summary.current_30d, summary.prev_30d);
@@ -105,6 +110,7 @@ export async function getDashboardKpis(actor = null) {
       convertedCount: summary.total_converted,
       qualifiedCount: summary.total_qualified,
     },
+    sla,
   };
 }
 

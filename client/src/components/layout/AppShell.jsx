@@ -27,6 +27,7 @@ function getPageTitle(pathname, search) {
     return search.includes('view=kanban') ? 'Pipeline Board' : 'Leads Directory';
   }
   if (pathname === '/sources') return 'Lead Sources';
+  if (pathname === '/tasks') return 'Tasks & Calendar';
   if (pathname === '/import') return 'Bulk Import';
   if (pathname === '/analytics') return 'Analytics';
   if (pathname === '/audit') return 'Audit Logs';

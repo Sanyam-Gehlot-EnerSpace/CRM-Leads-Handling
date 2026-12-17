@@ -22,6 +22,7 @@ import dashboardRoutes from './routes/dashboardRoutes.js';
 import settingsRoutes from './routes/settingsRoutes.js';
 import auditRoutes from './routes/auditRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
+import taskRoutes from './routes/taskRoutes.js';
 import { authenticate } from './middleware/auth.js';
 import { sseStreamHandler } from './realtime/sseHub.js';
 import './services/notificationService.js';
@@ -74,6 +75,7 @@ app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/audit-logs', auditRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/tasks', taskRoutes);
 app.get('/api/stream', authenticate, sseStreamHandler);
 
 // 404 & unified error handler

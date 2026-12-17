@@ -185,6 +185,28 @@ export function DashboardPage() {
         </section>
       )}
 
+      {kpis?.sla && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white/80 border border-white px-4 py-2.5 text-xs shadow-depth-1">
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="font-extrabold text-ink">
+              Avg 1st Response:{' '}
+              <span className="text-indigoPrimary">{kpis.sla.avgFirstResponseMinutes}m</span>
+            </span>
+            <span className="font-bold text-ink">
+              SLA Compliance:{' '}
+              <span className="text-emerald-600">{kpis.sla.complianceRate}%</span>
+            </span>
+            {kpis.sla.breachedCount > 0 && (
+              <Badge tone="rose">{kpis.sla.breachedCount} SLA breached</Badge>
+            )}
+            {kpis.sla.activeAtRiskCount > 0 && (
+              <Badge tone="amber">{kpis.sla.activeAtRiskCount} due within 10m</Badge>
+            )}
+          </div>
+          <span className="text-[11px] text-muted">Live speed-to-lead SLA tracker</span>
+        </div>
+      )}
+
       {/* Row 2: Total Leads Pill Bar Chart + Lead Source Distribution Donut & Insight */}
       <section
         aria-label="Lead Volume and Source Breakdown"

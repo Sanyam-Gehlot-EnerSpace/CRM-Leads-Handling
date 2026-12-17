@@ -12,6 +12,7 @@ const MotionSpan = motion.span;
 import {
   BarChart3,
   Bell,
+  CalendarCheck2,
   ChevronLeft,
   ChevronRight,
   KanbanSquare,
@@ -25,6 +26,7 @@ import {
 import clsx from 'clsx';
 import { useAuth } from '../../api/authContext.jsx';
 import { PERMISSIONS, can } from '../../config/permissions.js';
+import { isFeatureEnabled } from '../../config/features.js';
 import { SPRING_SNAPPY } from '../../styles/motion.js';
 
 const NAV_ITEMS = [
@@ -40,6 +42,13 @@ const NAV_ITEMS = [
     label: 'Pipeline',
     icon: KanbanSquare,
     match: (loc) => loc.pathname === '/leads' && loc.search.includes('view=kanban'),
+  },
+  {
+    to: '/tasks',
+    label: 'Tasks',
+    icon: CalendarCheck2,
+    feature: 'TASKS_CALENDAR',
+    match: (loc) => loc.pathname === '/tasks',
   },
   {
     to: '/sources',
@@ -81,7 +90,9 @@ export function FloatingSidebar({ unreadCount = 0, onClearUnread }) {
   const { user } = useAuth();
   const [expanded, setExpanded] = useState(false);
   const visibleItems = NAV_ITEMS.filter(
-    (item) => !item.permission || can(user, item.permission)
+    (item) =>
+      (!item.permission || can(user, item.permission)) &&
+      (!item.feature || isFeatureEnabled(user, item.feature))
   );
 
   return (

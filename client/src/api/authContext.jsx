@@ -69,10 +69,10 @@ export function AuthProvider({ children }) {
  * Why: Avoids prop-drilling user info across pages and layout bars.
  * Returns: `{ user, loading, login, logout }`.
  */
-export function useAuth() {
+export function useAuth({ optional = false } = {}) {
   const ctx = useContext(AuthContext);
-  if (!ctx) {
+  if (!ctx && !optional) {
     throw new Error('useAuth must be used inside AuthProvider');
   }
-  return ctx;
+  return ctx || null;
 }

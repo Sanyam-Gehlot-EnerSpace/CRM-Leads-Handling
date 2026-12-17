@@ -9,6 +9,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { format, isValid } from 'date-fns';
 import {
   Activity,
+  CalendarClock,
+  Check,
   ChevronDown,
   ChevronRight,
   Code2,
@@ -17,10 +19,13 @@ import {
   Mail,
   MessageSquarePlus,
   Phone,
+  Plus,
   Send,
   Trash2,
 } from 'lucide-react';
 import { apiFetch } from '../../api/client.js';
+import { useAuth } from '../../api/authContext.jsx';
+import { isFeatureEnabled } from '../../config/features.js';
 import {
   Avatar,
   Button,
@@ -29,6 +34,7 @@ import {
   ScoreBadge,
   Select,
   Skeleton,
+  SlaBadge,
   StatusBadge,
   Textarea,
   useToast,
@@ -89,15 +95,55 @@ export const LeadDrawer = memo(function LeadDrawer({
   canAssign = true,
   canDelete = false,
 }) {
+  const authCtx = useAuth({ optional: true });
+  const user = authCtx?.user || null;
   const queryClient = useQueryClient();
   const { addToast } = useToast();
   const [noteBody, setNoteBody] = useState('');
   const [rawOpen, setRawOpen] = useState(false);
+  const [quickTaskTitle, setQuickTaskTitle] = useState('');
+  const [quickTaskDue, setQuickTaskDue] = useState(() => {
+    const d = new Date(Date.now() + 3_600_000);
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
+      d.getHours()
+    )}:${pad(d.getMinutes())}`;
+  });
+  const tasksEnabled = isFeatureEnabled(user, 'TASKS_CALENDAR');
 
   const detailQuery = useQuery({
     queryKey: ['leads', 'detail', leadId],
     queryFn: () => apiFetch(`/leads/${leadId}`),
     enabled: Boolean(leadId),
+  });
+
+  const leadTasksQuery = useQuery({
+    queryKey: ['tasks', 'lead', leadId],
+    queryFn: () => apiFetch(`/tasks?lead_id=${leadId}&scope=all&limit=10`),
+    enabled: Boolean(leadId) && tasksEnabled,
+  });
+
+  const quickTaskMutation = useMutation({
+    mutationFn: (payload) =>
+      apiFetch('/tasks', { method: 'POST', body: JSON.stringify(payload) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['leads', 'detail', leadId] });
+      setQuickTaskTitle('');
+      addToast({ title: 'Follow-up task added', tone: 'success' });
+    },
+    onError: (err) => {
+      addToast({ title: 'Could not add task', description: err.message, tone: 'error' });
+    },
+  });
+
+  const toggleTaskMutation = useMutation({
+    mutationFn: ({ id, status }) =>
+      apiFetch(`/tasks/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['leads', 'detail', leadId] });
+    },
   });
 
   const updateMutation = useMutation({
@@ -209,6 +255,12 @@ export const LeadDrawer = memo(function LeadDrawer({
                       score={lead.score ?? 0}
                       temperature={lead.temperature || 'cold'}
                       breakdown={lead.score_breakdown}
+                    />
+                    <SlaBadge
+                      slaDueAt={lead.sla_due_at}
+                      firstContactedAt={lead.first_contacted_at}
+                      slaBreached={lead.sla_breached}
+                      createdAt={lead.submitted_at || lead.created_at}
                     />
                     {Number(lead.merged_count) > 0 && (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-lavender/35 text-indigoPrimary text-[11px] font-bold">
@@ -410,6 +462,96 @@ export const LeadDrawer = memo(function LeadDrawer({
               </pre>
             )}
           </Card>
+
+          {/* Lead Tasks & Reminders */}
+          {tasksEnabled && (
+            <Card className="p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <CalendarClock className="w-4 h-4 text-indigoPrimary" aria-hidden="true" />
+                  <h3 className="text-xs font-extrabold text-ink uppercase tracking-wider">
+                    Follow-up Tasks ({leadTasksQuery.data?.tasks?.length || 0})
+                  </h3>
+                </div>
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!quickTaskTitle.trim()) return;
+                  quickTaskMutation.mutate({
+                    lead_id: lead.id,
+                    title: quickTaskTitle.trim(),
+                    type: 'call',
+                    priority: 'medium',
+                    due_at: new Date(quickTaskDue).toISOString(),
+                  });
+                }}
+                className="flex flex-wrap gap-2"
+              >
+                <input
+                  type="text"
+                  placeholder="Schedule next call or demo..."
+                  aria-label="New task title for this lead"
+                  value={quickTaskTitle}
+                  onChange={(e) => setQuickTaskTitle(e.target.value)}
+                  className="flex-1 min-w-[160px] bg-surface border border-trackGrey rounded-xl px-3 py-1.5 text-xs text-ink"
+                />
+                <input
+                  type="datetime-local"
+                  aria-label="Task due date"
+                  value={quickTaskDue}
+                  onChange={(e) => setQuickTaskDue(e.target.value)}
+                  className="bg-surface border border-trackGrey rounded-xl px-2.5 py-1.5 text-xs text-ink"
+                />
+                <Button type="submit" size="sm" disabled={!quickTaskTitle.trim() || quickTaskMutation.isPending}>
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                  Add
+                </Button>
+              </form>
+
+              {leadTasksQuery.data?.tasks?.length > 0 && (
+                <ul className="space-y-1.5">
+                  {leadTasksQuery.data.tasks.map((t) => {
+                    const done = t.status === 'completed';
+                    return (
+                      <li
+                        key={t.id}
+                        className="flex items-center justify-between gap-2 rounded-xl bg-surface/80 px-3 py-2 text-xs"
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            toggleTaskMutation.mutate({
+                              id: t.id,
+                              status: done ? 'pending' : 'completed',
+                            })
+                          }
+                          className="flex items-center gap-2 min-w-0 text-left"
+                        >
+                          <span
+                            className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
+                              done
+                                ? 'bg-emerald-500 border-emerald-500 text-white'
+                                : 'border-trackGrey bg-white'
+                            }`}
+                          >
+                            {done && <Check className="w-2.5 h-2.5" aria-hidden="true" />}
+                          </span>
+                          <span className={`font-semibold truncate ${done ? 'line-through text-muted' : 'text-ink'}`}>
+                            {t.title}
+                          </span>
+                        </button>
+                        <span className="text-[11px] text-muted shrink-0">
+                          {formatDateTime(t.due_at)}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </Card>
+          )}
 
           {/* Team Notes */}
           <Card className="p-4 space-y-3.5">

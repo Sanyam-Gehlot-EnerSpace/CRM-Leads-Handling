@@ -14,8 +14,8 @@ import { query } from '../db/pool.js';
  */
 export async function fetchKpiAggregates(assignedTo = null) {
   const params = assignedTo ? [assignedTo] : [];
-  const ownerWhere = assignedTo ? 'WHERE assigned_to = $1' : '';
-  const ownerJoinCond = assignedTo ? 'AND l.assigned_to = $1' : '';
+  const ownerWhere = assignedTo ? 'WHERE is_archived = false AND assigned_to = $1' : 'WHERE is_archived = false';
+  const ownerJoinCond = assignedTo ? 'AND l.is_archived = false AND l.assigned_to = $1' : 'AND l.is_archived = false';
 
   const [summaryRes, dailySparkRes, weeklyBarsRes] = await Promise.all([
     query(
@@ -86,7 +86,7 @@ export async function fetchKpiAggregates(assignedTo = null) {
  */
 export async function fetchTimelineSeries(range = 'year', assignedTo = null) {
   const params = assignedTo ? [assignedTo] : [];
-  const ownerJoinCond = assignedTo ? 'AND l.assigned_to = $1' : '';
+  const ownerJoinCond = assignedTo ? 'AND l.is_archived = false AND l.assigned_to = $1' : 'AND l.is_archived = false';
 
   if (range === 'week') {
     const res = await query(
@@ -157,7 +157,7 @@ export async function fetchTimelineSeries(range = 'year', assignedTo = null) {
  */
 export async function fetchSourceDistribution(assignedTo = null) {
   const params = assignedTo ? [assignedTo] : [];
-  const ownerJoinCond = assignedTo ? 'AND l.assigned_to = $1' : '';
+  const ownerJoinCond = assignedTo ? 'AND l.is_archived = false AND l.assigned_to = $1' : 'AND l.is_archived = false';
 
   const res = await query(
     `SELECT s.id,
@@ -228,8 +228,8 @@ export async function fetchRecentLeads(limit = 12, assignedTo = null) {
  */
 export async function fetchChannelAnalytics(assignedTo = null) {
   const params = assignedTo ? [assignedTo] : [];
-  const ownerWhere = assignedTo ? 'WHERE assigned_to = $1' : '';
-  const ownerJoinCond = assignedTo ? 'AND l.assigned_to = $1' : '';
+  const ownerWhere = assignedTo ? 'WHERE is_archived = false AND assigned_to = $1' : 'WHERE is_archived = false';
+  const ownerJoinCond = assignedTo ? 'AND l.is_archived = false AND l.assigned_to = $1' : 'AND l.is_archived = false';
 
   const [funnelRes, channelRes] = await Promise.all([
     query(
