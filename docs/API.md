@@ -226,3 +226,32 @@ curl -X PATCH http://localhost:4000/api/settings \
   -H "Content-Type: application/json" \
   -d '{"dedup_window_days":45,"default_country":"US"}'
 ```
+- `POST /api/settings/recalculate-scores` *(admin)* — Recomputes 0–100 lead scores using current weights.
+
+---
+
+## 9. Lead Scoring, Tasks & SLA
+
+- `GET /api/tasks` — Filterable by `scope` (`today|overdue|upcoming|completed|all`), `lead_id`, `assigned_to`, `from`, `to`. Returns paginated rows + queue counts.
+- `GET /api/tasks/calendar` — Returns tasks inside optional `[from, to]` date range for Week/Month views.
+- `POST /api/tasks`, `PATCH /api/tasks/:id`, `DELETE /api/tasks/:id` — Create, complete, reschedule (rejects past dates on pending tasks), or delete tasks.
+
+---
+
+## 10. Tags, Saved Views, Duplicates & Outreach
+
+- `GET /api/tags`, `POST /api/tags` *(manager/admin)*, `DELETE /api/tags/:id` *(manager/admin)*
+- `POST /api/leads/:id/tags`, `DELETE /api/leads/:id/tags/:tagId`
+- `GET /api/views`, `POST /api/views`, `PATCH /api/views/:id`, `DELETE /api/views/:id` *(shared presets require Manager/Admin)*
+- `GET /api/duplicates`, `POST /api/duplicates/merge`, `POST /api/duplicates/:id/unmerge`, `POST /api/duplicates/dismiss` *(manager/admin)*
+- `GET /api/templates`, `POST/PATCH/DELETE /api/templates/:id` *(manage: manager/admin)*, `POST /api/leads/:id/outreach`
+
+---
+
+## 11. Goals, Reports, Webhooks, Audit Export & Onboarding
+
+- `GET /api/goals?month=YYYY-MM`, `PUT /api/goals` *(manager/admin; Sales Staff see only personal rank & team totals)*
+- `POST /api/reports/preview`, `POST /api/reports/export.csv`, `POST /api/reports/export.pdf`, `GET/POST /api/reports/schedules`, `POST /api/reports/schedules/:id/run`, `DELETE /api/reports/schedules/:id`
+- `GET /api/webhooks/health`, `GET /api/webhooks/logs`, `POST /api/webhooks/logs/:id/retry` *(manager/admin)*
+- `GET /api/audit-logs?type=&actorId=&from=&to=` & `GET /api/audit-logs/export.csv` *(admin)*
+- `POST /api/auth/onboarding` — Saves `{ completed: true }` for current user.

@@ -6,6 +6,7 @@
 
 import bcrypt from 'bcrypt';
 import { closePool, withTransaction } from '../src/db/pool.js';
+import { computeLeadScore } from '../src/services/scoringService.js';
 import { hashApiKey } from '../src/utils/crypto.js';
 
 const FIRST_NAMES = [
@@ -161,7 +162,7 @@ async function runSeed() {
   await withTransaction(async (client) => {
     // Clear existing rows cleanly in dependency order
     await client.query(
-      'TRUNCATE TABLE notifications, lead_notes, lead_activities, import_jobs, leads, sources, users RESTART IDENTITY CASCADE'
+      'TRUNCATE TABLE report_schedules, webhook_logs, goals, message_templates, duplicate_dismissals, saved_views, lead_tags, tags, tasks, notifications, lead_notes, lead_activities, import_jobs, leads, sources, users RESTART IDENTITY CASCADE'
     );
 
     await client.query(
@@ -267,6 +268,7 @@ async function runSeed() {
     // 3. Insert 300 realistic leads across the past 12 months (including today)
     const now = Date.now();
     const totalLeads = 300;
+    const insertedLeads = [];
 
     for (let i = 0; i < totalLeads; i += 1) {
       const firstName = pick(FIRST_NAMES, i * 3 + 1);
@@ -301,6 +303,29 @@ async function runSeed() {
       const status = pickStatusByAge(daysAgo, i);
       const message = pick(INQUIRIES, i);
       const mergedCount = i % 19 === 0 ? 1 : 0;
+      const slaDueAt = new Date(submittedAt.getTime() + 15 * 60_000);
+      const firstContactedAt =
+        status !== 'new' ? new Date(submittedAt.getTime() + ((i % 20) + 3) * 60_000) : null;
+      const slaBreached = !firstContactedAt && slaDueAt.getTime() < now && i % 5 === 0;
+      const hasNote = i % 4 === 0;
+
+      const scoring = computeLeadScore({
+        lead: {
+          email,
+          phone_e164: phoneE164,
+          phone_raw: phoneE164,
+          message,
+          utm_source: campaign.utmSource,
+          utm_campaign: campaign.utmCampaign,
+          status,
+          merged_count: mergedCount,
+          created_at: submittedAt.toISOString(),
+          first_contacted_at: firstContactedAt ? firstContactedAt.toISOString() : null,
+        },
+        sourceType: source.type,
+        slaMinutes: 15,
+        notesCount: hasNote ? 1 : 0,
+      });
 
       const rawPayload = {
         full_name: fullName,
@@ -315,12 +340,14 @@ async function runSeed() {
         `INSERT INTO leads (
            full_name, email, email_normalized, phone_raw, phone_e164,
            message, source_id, campaign, utm_source, utm_medium, utm_campaign,
-           status, assigned_to, raw_payload, submitted_at, created_at, updated_at, merged_count
+           status, assigned_to, raw_payload, submitted_at, created_at, updated_at, merged_count,
+           score, temperature, score_breakdown, sla_due_at, first_contacted_at, sla_breached
          )
          VALUES (
            $1, $2, $3, $4, $5,
            $6, $7, $8, $9, $10, $11,
-           $12, $13, $14::jsonb, $15, $15, $15, $16
+           $12, $13, $14::jsonb, $15, $15, $15, $16,
+           $17, $18, $19::jsonb, $20, $21, $22
          )
          RETURNING id`,
         [
@@ -340,10 +367,17 @@ async function runSeed() {
           JSON.stringify(rawPayload),
           submittedAt.toISOString(),
           mergedCount,
+          scoring.score,
+          scoring.temperature,
+          JSON.stringify(scoring.breakdown),
+          slaDueAt.toISOString(),
+          firstContactedAt ? firstContactedAt.toISOString() : null,
+          slaBreached,
         ]
       );
 
       const leadId = leadRes.rows[0].id;
+      insertedLeads.push({ id: leadId, fullName, assigneeId: assignee.id, sourceId: source.id, sourceKey: source.key });
 
       // Record initial creation activity
       await client.query(
@@ -420,7 +454,113 @@ async function runSeed() {
       [insertedUsers[0].id]
     );
 
-    console.log('Seeded 4 users, 5 sources, and 300 leads successfully.');
+    // 4. Seed Tags & Saved Views
+    const tagDefs = [
+      { name: 'Enterprise', color: '#3B3F9E' },
+      { name: 'VIP', color: '#EF4444' },
+      { name: 'Demo Requested', color: '#10B981' },
+      { name: 'Fast Track', color: '#F59E0B' },
+      { name: 'Partner', color: '#6366F1' },
+    ];
+    const tagIds = [];
+    for (const td of tagDefs) {
+      const tr = await client.query(
+        `INSERT INTO tags (name, color, created_by) VALUES ($1, $2, $3) RETURNING id`,
+        [td.name, td.color, insertedUsers[0].id]
+      );
+      tagIds.push(tr.rows[0].id);
+    }
+    for (let i = 0; i < 45 && i < insertedLeads.length; i += 1) {
+      await client.query(
+        `INSERT INTO lead_tags (lead_id, tag_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+        [insertedLeads[i].id, tagIds[i % tagIds.length]]
+      );
+    }
+
+    await client.query(
+      `INSERT INTO saved_views (name, owner_id, filters, sort, is_pinned, is_shared)
+       VALUES
+         ('Hot Leads Queue', $1, '{"temperature":"hot"}'::jsonb, 'score_desc', true, true),
+         ('Urgent SLA Triage', $1, '{"status":"new"}'::jsonb, 'sla_due', true, true)`,
+      [insertedUsers[0].id]
+    );
+
+    // 5. Seed Follow-up Tasks across Today, Overdue, Upcoming, Completed
+    const taskOffsets = [-4, -1, 1, 2, 4, 24, 48, 72, -12, 3];
+    const taskTitles = [
+      'Discovery callback',
+      'Send pricing proposal',
+      'Schedule live demo',
+      'Follow up on security review',
+      'Check contract signature status',
+    ];
+    for (let i = 0; i < 10 && i < insertedLeads.length; i += 1) {
+      const lead = insertedLeads[i];
+      const offsetHours = taskOffsets[i];
+      const dueAt = new Date(now + offsetHours * 3_600_000);
+      const isDone = i >= 8;
+      await client.query(
+        `INSERT INTO tasks (lead_id, title, type, priority, status, due_at, assigned_to, created_by, completed_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [
+          lead.id,
+          `${taskTitles[i % taskTitles.length]} (${lead.fullName})`,
+          i % 3 === 0 ? 'call' : i % 3 === 1 ? 'email' : 'meeting',
+          i < 3 ? 'high' : 'medium',
+          isDone ? 'completed' : 'pending',
+          dueAt.toISOString(),
+          lead.assigneeId,
+          insertedUsers[0].id,
+          isDone ? new Date(now - 3_600_000).toISOString() : null,
+        ]
+      );
+    }
+
+    // 6. Seed Message Templates
+    await client.query(
+      `INSERT INTO message_templates (name, channel, subject, body, created_by)
+       VALUES
+         ('Warm Inbound First Touch', 'email', 'Following up on your {{source}} inquiry, {{first_name}}', 'Hi {{first_name}},\n\nThanks for connecting via {{source}}! I would love to learn about your goals and share how LeadPulse helps teams close faster.\n\nBest,\n{{agent}}', $1),
+         ('WhatsApp Quick Intro', 'whatsapp', NULL, 'Hi {{first_name}}! This is {{agent}} from EnerSpace following up on your {{source}} request. Have 5 mins for a quick chat today?', $1),
+         ('SMS Demo Reminder', 'sms', NULL, 'Hi {{first_name}}, {{agent}} here—still interested in seeing a quick LeadPulse walkthrough this week?', $1)`,
+      [insertedUsers[0].id]
+    );
+
+    // 7. Seed Current Month Goals (Team + Reps)
+    const currMonth = new Date().toISOString().slice(0, 7);
+    await client.query(
+      `INSERT INTO goals (user_id, month_key, leads_target, conversions_target, created_by)
+       VALUES (NULL, $1, 60, 15, $2)`,
+      [currMonth, insertedUsers[0].id]
+    );
+    for (const rep of agents) {
+      await client.query(
+        `INSERT INTO goals (user_id, month_key, leads_target, conversions_target, created_by)
+         VALUES ($1, $2, 20, 5, $3)`,
+        [rep.id, currMonth, insertedUsers[0].id]
+      );
+    }
+
+    // 8. Seed Sample Webhook Delivery Logs
+    for (let i = 0; i < 8 && i < insertedLeads.length; i += 1) {
+      const lead = insertedLeads[i];
+      const isFailed = i === 7;
+      await client.query(
+        `INSERT INTO webhook_logs (source_id, source_key, status, http_status, payload_size, error_reason, sanitized_payload, lead_id)
+         VALUES ($1, $2, $3, $4, 342, $5, $6::jsonb, $7)`,
+        [
+          lead.sourceId,
+          lead.sourceKey,
+          isFailed ? 'failed' : 'success',
+          isFailed ? 400 : 201,
+          isFailed ? 'Missing required phone field on legacy form' : null,
+          JSON.stringify({ full_name: lead.fullName, email: `sample.${i}@example.com`, secret: '[REDACTED]' }),
+          isFailed ? null : lead.id,
+        ]
+      );
+    }
+
+    console.log('Seeded 4 users, 5 sources, 300 leads, tags, views, tasks, templates, goals, and webhook logs.');
     console.log('Demo login: admin@leadpulse.io / Password123!');
   });
 }

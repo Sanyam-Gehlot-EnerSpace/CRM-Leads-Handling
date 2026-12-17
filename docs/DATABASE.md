@@ -121,8 +121,13 @@ erDiagram
 | `idx_lead_activities_lead_id` | `lead_activities` | Chronological audit trail per lead |
 | `idx_lead_notes_lead_id` | `lead_notes` | Chronological team notes per lead |
 
+- `003_premium_features.sql` adds:
+  - Columns on `leads`: `score`, `score_breakdown` (JSONB), `temperature`, `first_contacted_at`, `sla_due_at`, `sla_breached`, `merged_into_id`, `merge_snapshot` (JSONB), `merged_at`, `is_archived`.
+  - Columns on `users`, `sources`, `workspace_settings`: `users.onboarding_completed`, `sources.sla_minutes`, `workspace_settings.scoring_weights` (JSONB).
+  - Tables: `tasks`, `tags`, `lead_tags`, `saved_views`, `duplicate_dismissals`, `message_templates`, `goals`, `webhook_logs`, `report_schedules`.
+
 ## Migrations & Seeds
 
 - Run migrations: `npm run db:migrate`
 - Roll back last migration: `npm run db:migrate:down`
-- Load demo dataset (4 users, 5 sources, 300 leads): `npm run db:seed`
+- Load demo dataset (4 users, 5 sources, 300 scored leads, tags, views, tasks, templates, goals, webhook logs): `npm run db:seed`

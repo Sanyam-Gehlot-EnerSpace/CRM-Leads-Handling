@@ -235,6 +235,55 @@ async function runSmokeTest() {
   assert.equal(jsonJob.job.created, 1);
   console.log('7. CSV & JSON bulk imports OK');
 
+  // 8. Premium features verification: scoring, tasks, tags/views, outreach, goals, PDF report, webhook logs
+  assert.ok(typeof first.lead.score === 'number' && first.lead.score >= 0, 'Lead score computed on capture');
+
+  const taskCreated = await apiJson('/tasks', {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({
+      lead_id: first.lead.id,
+      title: 'Smoke callback task',
+      type: 'call',
+      priority: 'high',
+      due_at: new Date(Date.now() + 3_600_000).toISOString(),
+      assigned_to: liamLogin.user.id,
+    }),
+  });
+  assert.ok(taskCreated.task.id, 'Task created');
+  await apiJson(`/tasks/${taskCreated.task.id}`, {
+    method: 'PATCH',
+    headers: liamHeaders,
+    body: JSON.stringify({ status: 'completed' }),
+  });
+
+  const outreach = await apiJson(`/leads/${first.lead.id}/outreach`, {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({
+      channel: 'email',
+      subject: 'Hello {{first_name}}',
+      body: 'Smoke outreach from {{agent}} via {{source}}',
+    }),
+  });
+  assert.equal(outreach.delivery.delivered, true);
+
+  const goalsData = await apiJson('/goals', { headers: adminHeaders });
+  assert.ok(goalsData.teamGoal.leadsTarget > 0);
+
+  const pdfRes = await fetch(`${API_BASE}/reports/export.pdf`, {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({ title: 'Smoke PDF', groupBy: 'source' }),
+  });
+  assert.equal(pdfRes.status, 200);
+  const pdfBytes = new Uint8Array(await pdfRes.arrayBuffer());
+  assert.equal(new TextDecoder().decode(pdfBytes.slice(0, 5)), '%PDF-');
+
+  const whLogs = await apiJson('/webhooks/logs?limit=5', { headers: adminHeaders });
+  assert.ok(whLogs.logs.length > 0);
+  console.log('8. Scoring, tasks, outreach, goals, PDF report & webhook logs OK');
+
   console.log('\nSMOKE TEST PASSED!');
 }
 

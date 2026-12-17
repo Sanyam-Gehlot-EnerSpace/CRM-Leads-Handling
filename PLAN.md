@@ -231,4 +231,19 @@ lead-platform/
 - **Transitive Dependency Advisories:** `npm audit --omit=dev` flags `csv-parse <7.0.2` (mitigated via forbidden header filtering), `zod <4.6.6` (mitigated via payload/row limits), and install-time `tar`/`glob` under `@mapbox/node-pre-gyp` (`bcrypt`). See [`AUDIT_REPORT.md`](AUDIT_REPORT.md).
 
 ## Deferred / Future Ideas
+
+---
+
+## PHASE 10 — Premium Workflows & 3D Depth System (Complete)
+- [x] **Lead Scoring (0–100):** Weighted scoring service, Hot/Warm/Cold badges, "Why this score?" popover, configurable weights + recalculate action.
+- [x] **Tasks & Follow-Up Calendar:** Queue tabs (`Today/Overdue/Upcoming/Completed`), Week/Month calendar view, past-date rejection, `LeadDrawer` inline tasks, due-soon notifications.
+- [x] **SLA Tracking:** Per-source SLA windows, first-contact tracking, automated breach detection + alerts, `SlaBadge` & Dashboard SLA strip.
+- [x] **Tags & Saved Views:** Global tags, lead tag assignment/filtering, personal & shared presets, pinned sidebar bookmarks.
+- [x] **Command Palette (`Ctrl/Cmd+K`) & `?` Shortcuts:** Global lead search, page jumps, quick filters, theme switch, keyboard chords (`g d/l/k/t`).
+- [x] **Duplicate Review Center:** `pg_trgm` fuzzy candidate review, side-by-side manual merge with field picker, 14-day undo window, dismissals.
+- [x] **Message Templates & Quick Outreach:** Reusable Email/WhatsApp/SMS scripts with `{{variable}}` interpolation and outreach logging.
+- [x] **Goals, Leaderboard & ROI:** Monthly targets, privacy-scoped ranking for Sales Staff, channel ROI estimation.
+- [x] **Reports Builder (CSV & Branded PDF):** Interactive grouped previews, formula-safe CSV, `pdfkit` PDF streams, scheduled report stub runner.
+- [x] **Webhook Health & Logs / Audit CSV / Onboarding Tour:** Redacted payload logging + retry, date/user Audit CSV export, skippable Onboarding Tour & What's New dialog, `Surface3D` elevation & motion system.
+- [x] Verification: 52 server + 27 client Vitest tests, ESLint, Vite build, migration rollback/up/seed, and live 8-step smoke test passing. See [`FEATURES_REPORT.md`](FEATURES_REPORT.md).
 Email/SMS/WhatsApp notifications (real providers), SLA timers, lead scoring, multi-tenant workspaces, Zapier/Make integration, audit export, role-based field permissions.

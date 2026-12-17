@@ -26,6 +26,10 @@ export const leadIdParamSchema = z.object({
   id: z.string().uuid('Invalid lead ID'),
 });
 
+export const uuidParamSchema = z.object({
+  id: z.string().uuid('Invalid resource UUID'),
+});
+
 const optionalCalendarDate = z
   .string()
   .trim()

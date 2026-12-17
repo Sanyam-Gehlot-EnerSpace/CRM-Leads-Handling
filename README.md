@@ -280,7 +280,7 @@ LeadPulse uses a frosted pastel-and-indigo visual language defined in `client/ta
 # Lint server + client (0 errors, 0 warnings)
 npm run lint
 
-# Run unit & integration tests (server: 37 tests, client: 22 tests = 59 total)
+# Run unit & integration tests (server: 52 tests, client: 27 tests = 79 total)
 npm test
 
 # Verify optimized production bundle (code-split, 0 chunk warnings)
@@ -324,11 +324,9 @@ Nginx proxies `/api/` to the `server` container and disables proxy buffering on 
 
 ## 17. Roadmap
 
-All planned core milestones (**Phases 0–9**) are complete. Future enhancements tracked in [`PLAN.md`](PLAN.md):
-- Outbound email / SMS / WhatsApp notification providers (Resend, Twilio)
-- SLA countdown timers & automated lead scoring
-- Multi-tenant workspaces & granular role-based field permissions
-- Native Zapier / Make integrations and scheduled audit exports
+Phases **0–9** plus **Part A (12 Premium CRM Features)** and **Part B (3D Depth & Micro-Interactions)** are complete. Detailed capability breakdown and verification metrics live in [`FEATURES_REPORT.md`](FEATURES_REPORT.md) and [`PLAN.md`](PLAN.md).
+- Outbound SMTP/Twilio/WhatsApp Cloud credentials hook cleanly into `dispatchOutreachStub()`
+- Multi-tenant organization partitioning & Zapier/Make OAuth connectors
 
 ---
 

@@ -36,4 +36,13 @@ Outer backdrop gradient: `linear-gradient(135deg, #c9ccfa 0%, #dbe4fa 45%, #bfe3
 - `ToastProvider` / `useToast` — auto-dismissing bottom-right live notifications.
 - `Drawer` — Escape-dismissible slide-over inspector panel.
 - `Input`, `Select`, `Textarea` — accessible form controls with `forwardRef`.
-- `EmptyState` — consistent zero-data / error view.
+- `EmptyState` — consistent zero-data / error view (with optional `HeroOrb3D` accent).
+- `Surface3D` — 5-level elevation card (`depth-1..5`) with pointer-tracked tilt & glare automatically disabled on touch devices, `high-contrast` theme, and `prefers-reduced-motion`.
+- `ScoreBadge` & `SlaBadge` — semantic lead quality ring (0–100 + Hot/Warm/Cold breakdown popover) and first-response SLA countdown pill.
+- `CelebrationEffects` — Web Audio chime (mute toggle in `TopBar`) + particle celebration on deal conversion.
+- `CommandPalette` (`Ctrl/Cmd+K`, `?` shortcuts) & `OnboardingTour` / `WhatsNewModal`.
+
+## Motion & High Contrast Guarantees
+
+- Shared Framer Motion springs (`SPRING_SNAPPY`, `SPRING_GENTLE`) in `client/src/styles/motion.js` wrapped in `<MotionConfig reducedMotion="user">`.
+- `[data-theme="high-contrast"]` enforces sharp 2px borders, AAA >=7:1 contrast, zero backdrop blur, and static flat shadows across all cards and modals.
