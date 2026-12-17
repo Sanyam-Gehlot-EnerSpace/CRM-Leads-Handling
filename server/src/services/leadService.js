@@ -1,34 +1,68 @@
 /**
  * FILE: server/src/services/leadService.js
- * PURPOSE (plain English): Handles searching leads, viewing a lead's full history, moving leads between pipeline stages, assigning owners, adding notes, and exporting CSV reports.
- * TECHNICAL NOTES: Coordinates transactions, normalization on contact edits, audit logging (`lead_activities`), and realtime SSE broadcasts via `leadEventBus`.
+ * PURPOSE (plain English): Handles searching leads, viewing a lead's full history, moving leads between pipeline stages, assigning owners, deleting leads, adding notes, and exporting CSV reports with strict role-based row-level checks.
+ * TECHNICAL NOTES: Enforces `LEADS_READ_ALL` vs `LEADS_READ_OWN` and `LEADS_ASSIGN` permissions inside service operations to prevent IDOR and unauthorized reassignment.
  */
 
 import { AppError } from '../utils/errors.js';
+import { PERMISSIONS, hasPermission } from '../config/permissions.js';
 import { withTransaction } from '../db/pool.js';
 import { normalizeEmail, normalizeName, normalizePhone } from '../utils/normalizer.js';
 import { getWorkspaceSettings } from '../repositories/settingsRepository.js';
 import {
+  deleteLeadRow,
   exportLeadsList,
   findEnrichedLeadById,
   getLeadHistory,
   insertLeadActivity,
   insertLeadNote,
+  listAuditLogs,
   listLeads,
   updateLeadFields,
 } from '../repositories/leadRepository.js';
 import { leadEventBus } from './leadProcessingService.js';
 
 /**
- * Lists leads with pagination metadata.
- * What: Queries filtered leads and computes `totalPages`.
- * Why: Drives the paginated Leads table and Kanban columns.
+ * Resolves effective query filters scoped to the caller's role permissions.
+ * What: Forces `assignee = actor.id` when the caller lacks `leads:read_all`.
+ * Why: Prevents Sales Staff (`agent`) from reading or exporting other reps' leads by forging query parameters.
+ * Returns: Scoped filter object.
+ */
+function scopeFiltersForActor(filters, actor) {
+  if (actor && !hasPermission(actor.role, PERMISSIONS.LEADS_READ_ALL)) {
+    return { ...filters, assignee: actor.id };
+  }
+  return filters;
+}
+
+/**
+ * Verifies the caller is allowed to view or mutate a specific lead record.
+ * What: Throws 403 FORBIDDEN when a Sales Staff user accesses a lead not assigned to them.
+ * Why: Prevents Insecure Direct Object Reference (IDOR) across `/api/leads/:id` endpoints.
+ * Returns: void.
+ */
+function assertLeadAccess(lead, actor) {
+  if (!actor) return;
+  if (hasPermission(actor.role, PERMISSIONS.LEADS_READ_ALL)) return;
+  if (lead.assigned_to !== actor.id) {
+    throw new AppError('You can only access leads assigned to you', {
+      statusCode: 403,
+      code: 'FORBIDDEN',
+    });
+  }
+}
+
+/**
+ * Lists leads with pagination metadata, scoped to the caller's role.
+ * What: Applies row-level scope, queries filtered leads, and computes `totalPages`.
+ * Why: Drives the paginated Leads table and Kanban columns securely.
  * Returns: `{ leads, pagination: { page, limit, total, totalPages } }`.
  */
-export async function getLeadsPage(filters) {
+export async function getLeadsPage(filters, actor) {
   const page = Number(filters.page || 1);
   const limit = Number(filters.limit || 20);
-  const { leads, total } = await listLeads({ ...filters, page, limit });
+  const scoped = scopeFiltersForActor(filters, actor);
+  const { leads, total } = await listLeads({ ...scoped, page, limit });
 
   return {
     leads,
@@ -43,30 +77,45 @@ export async function getLeadsPage(filters) {
 
 /**
  * Retrieves a single lead along with its notes and chronological activity timeline.
- * What: Fetches enriched lead row + notes + activities in parallel.
- * Why: Populates the Lead Detail Drawer when a user clicks any lead row or card.
+ * What: Fetches enriched lead row, verifies ownership access, and loads notes + activities.
+ * Why: Populates the Lead Detail Drawer while blocking unauthorized cross-agent reads.
  * Returns: `{ lead, notes, activities }`.
  */
-export async function getLeadDetail(id) {
+export async function getLeadDetail(id, actor) {
   const lead = await findEnrichedLeadById(id);
   if (!lead) {
     throw new AppError('Lead not found', { statusCode: 404, code: 'LEAD_NOT_FOUND' });
   }
+  assertLeadAccess(lead, actor);
   const { notes, activities } = await getLeadHistory(id);
   return { lead, notes, activities };
 }
 
 /**
  * Updates a lead's status, assignee, or contact details inside a transaction.
- * What: Normalizes any edited contact fields, records `status_changed` / `assigned` / `updated` activities, and emits `lead.updated`.
- * Why: Ensures every pipeline move or manual edit is audited and broadcast live to connected dashboards.
+ * What: Enforces ownership and `LEADS_ASSIGN`, normalizes edited contact fields, records activities, and emits `lead.updated`.
+ * Why: Ensures every pipeline move or manual edit is authorized, audited, and broadcast live.
  * Returns: Updated enriched lead object.
  */
-export async function updateLeadById(id, patch, actorId) {
-  const updatedLead = await withTransaction(async (client) => {
+export async function updateLeadById(id, patch, actor) {
+  const actorId = actor?.id || null;
+  const { previousAssignee, updatedLead } = await withTransaction(async (client) => {
     const existing = await findEnrichedLeadById(id, client);
     if (!existing) {
       throw new AppError('Lead not found', { statusCode: 404, code: 'LEAD_NOT_FOUND' });
+    }
+
+    assertLeadAccess(existing, actor);
+
+    if (
+      patch.assigned_to !== undefined &&
+      actor &&
+      !hasPermission(actor.role, PERMISSIONS.LEADS_ASSIGN)
+    ) {
+      throw new AppError('You do not have permission to assign or reassign leads', {
+        statusCode: 403,
+        code: 'FORBIDDEN',
+      });
     }
 
     const dbPatch = {};
@@ -75,6 +124,7 @@ export async function updateLeadById(id, patch, actorId) {
     if (patch.assigned_to !== undefined) dbPatch.assigned_to = patch.assigned_to;
     if (patch.message !== undefined) dbPatch.message = patch.message;
     if (patch.campaign !== undefined) dbPatch.campaign = patch.campaign;
+    if (patch.follow_up_at !== undefined) dbPatch.follow_up_at = patch.follow_up_at;
 
     if (patch.full_name !== undefined) {
       dbPatch.full_name = normalizeName(patch.full_name);
@@ -140,17 +190,44 @@ export async function updateLeadById(id, patch, actorId) {
       });
     }
 
-    return findEnrichedLeadById(id, client);
+    const refreshed = await findEnrichedLeadById(id, client);
+    return { previousAssignee: existing.assigned_to, updatedLead: refreshed };
   });
 
-  leadEventBus.emit('lead.updated', { lead: updatedLead, action: 'updated' });
+  leadEventBus.emit('lead.updated', {
+    lead: updatedLead,
+    action: 'updated',
+    previousAssignee,
+    actorId,
+    statusChanged: patch.status !== undefined,
+    reassigned: patch.assigned_to !== undefined && patch.assigned_to !== previousAssignee,
+  });
   return updatedLead;
+}
+
+/**
+ * Deletes a lead permanently inside a transaction (Admin & Manager only).
+ * What: Removes the lead row and emits `lead.deleted`.
+ * Why: Supports cleanup of spam or test submissions by authorized managers/admins.
+ * Returns: `{ deletedId }`.
+ */
+export async function removeLeadById(id) {
+  const deleted = await withTransaction(async (client) => {
+    const row = await deleteLeadRow(client, id);
+    if (!row) {
+      throw new AppError('Lead not found', { statusCode: 404, code: 'LEAD_NOT_FOUND' });
+    }
+    return row;
+  });
+
+  leadEventBus.emit('lead.deleted', { leadId: deleted.id, assigned_to: deleted.assigned_to });
+  return { deletedId: deleted.id };
 }
 
 /**
  * Applies a bulk status and/or assignee update across multiple lead IDs atomically.
  * What: Updates each target lead in one transaction and emits `lead.updated` events.
- * Why: Lets reps select rows in the Leads table and assign or advance them together.
+ * Why: Lets authorized managers/admins select rows in the Leads table and assign or advance them together.
  * Returns: `{ updatedCount, leads }`.
  */
 export async function bulkUpdateLeads({ leadIds, status, assigned_to }, actorId) {
@@ -184,30 +261,40 @@ export async function bulkUpdateLeads({ leadIds, status, assigned_to }, actorId)
       }
 
       const enriched = await findEnrichedLeadById(leadId, client);
-      results.push(enriched);
+      results.push({ lead: enriched, previousAssignee: existing.assigned_to });
     }
     return results;
   });
 
-  for (const lead of updatedLeads) {
-    leadEventBus.emit('lead.updated', { lead, action: 'updated' });
+  for (const item of updatedLeads) {
+    leadEventBus.emit('lead.updated', {
+      lead: item.lead,
+      action: 'updated',
+      previousAssignee: item.previousAssignee,
+      actorId,
+      statusChanged: status !== undefined,
+      reassigned: assigned_to !== undefined && assigned_to !== item.previousAssignee,
+    });
   }
 
-  return { updatedCount: updatedLeads.length, leads: updatedLeads };
+  return { updatedCount: updatedLeads.length, leads: updatedLeads.map((i) => i.lead) };
 }
 
 /**
  * Adds a team note to a lead and logs a `note_added` activity entry.
- * What: Inserts note and activity inside a transaction.
- * Why: Keeps team comments and audit trail synchronized.
+ * What: Verifies ownership access, inserts note, and writes activity inside a transaction.
+ * Why: Keeps team comments and audit trail synchronized while blocking IDOR writes.
  * Returns: Newly created note object.
  */
-export async function addNoteToLead(leadId, body, authorId) {
+export async function addNoteToLead(leadId, body, actor) {
+  const authorId = actor?.id || null;
   return withTransaction(async (client) => {
     const existing = await findEnrichedLeadById(leadId, client);
     if (!existing) {
       throw new AppError('Lead not found', { statusCode: 404, code: 'LEAD_NOT_FOUND' });
     }
+
+    assertLeadAccess(existing, actor);
 
     const note = await insertLeadNote(client, { leadId, authorId, body });
     await insertLeadActivity(client, {
@@ -239,13 +326,14 @@ function escapeCsvCell(value) {
 }
 
 /**
- * Builds a complete CSV export string honoring current search and filter criteria.
- * What: Queries matching leads and formats header + data rows as RFC-4180 CSV.
- * Why: Powers the Export CSV button on the Leads workspace.
+ * Builds a complete CSV export string honoring current search, filter criteria, and role scope.
+ * What: Queries matching leads (scoped to own leads for Sales Staff) and formats RFC-4180 CSV.
+ * Why: Powers the Export CSV button securely per role.
  * Returns: UTF-8 CSV string.
  */
-export async function generateLeadsCsvExport(filters) {
-  const rows = await exportLeadsList(filters);
+export async function generateLeadsCsvExport(filters, actor) {
+  const scoped = scopeFiltersForActor(filters, actor);
+  const rows = await exportLeadsList(scoped);
   const headers = [
     'ID',
     'Full Name',
@@ -290,4 +378,23 @@ export async function generateLeadsCsvExport(filters) {
   }
 
   return lines.join('\r\n');
+}
+
+/**
+ * Lists paginated workspace audit log entries (Admin only).
+ * What: Queries `lead_activities` with pagination metadata.
+ * Why: Supports Admin compliance and operational auditing.
+ * Returns: `{ logs, pagination }`.
+ */
+export async function getAuditLogsPage({ page = 1, limit = 30, type = '' }) {
+  const { logs, total } = await listAuditLogs({ page, limit, type });
+  return {
+    logs,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    },
+  };
 }

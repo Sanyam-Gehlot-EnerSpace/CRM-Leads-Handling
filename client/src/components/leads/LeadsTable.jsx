@@ -74,6 +74,7 @@ export const LeadsTable = memo(function LeadsTable({
   onPageChange,
   onSelectLead,
   users = [],
+  canBulk = true,
   onBulkUpdate,
   bulkPending = false,
   latestHighlightId = null,
@@ -136,7 +137,7 @@ export const LeadsTable = memo(function LeadsTable({
   return (
     <Card className="p-0 overflow-hidden">
       {/* Bulk Action Bar */}
-      {activeSelectedIds.length > 0 && (
+      {canBulk && activeSelectedIds.length > 0 && (
         <div
           role="region"
           aria-label="Bulk lead actions"
@@ -220,15 +221,17 @@ export const LeadsTable = memo(function LeadsTable({
           <table className="w-full text-left border-collapse min-w-[780px]">
             <thead>
               <tr className="border-b border-trackGrey/80 bg-surface/60">
-                <th className="py-3 pl-4 pr-2 w-10">
-                  <input
-                    type="checkbox"
-                    aria-label="Select all leads on page"
-                    checked={allOnPageSelected}
-                    onChange={toggleAll}
-                    className="rounded border-trackGrey text-indigoPrimary focus:ring-indigoPrimary"
-                  />
-                </th>
+                {canBulk && (
+                  <th className="py-3 pl-4 pr-2 w-10">
+                    <input
+                      type="checkbox"
+                      aria-label="Select all leads on page"
+                      checked={allOnPageSelected}
+                      onChange={toggleAll}
+                      className="rounded border-trackGrey text-indigoPrimary focus:ring-indigoPrimary"
+                    />
+                  </th>
+                )}
                 <th className="py-3 px-3">
                   <SortHeader
                     label="Lead"
@@ -271,18 +274,20 @@ export const LeadsTable = memo(function LeadsTable({
                       isHighlighted && 'bg-accentGreen/15'
                     )}
                   >
-                    <td
-                      className="py-3 pl-4 pr-2"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <input
-                        type="checkbox"
-                        aria-label={`Select ${lead.full_name}`}
-                        checked={isSelected}
-                        onChange={() => toggleOne(lead.id)}
-                        className="rounded border-trackGrey text-indigoPrimary focus:ring-indigoPrimary"
-                      />
-                    </td>
+                    {canBulk && (
+                      <td
+                        className="py-3 pl-4 pr-2"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${lead.full_name}`}
+                          checked={isSelected}
+                          onChange={() => toggleOne(lead.id)}
+                          className="rounded border-trackGrey text-indigoPrimary focus:ring-indigoPrimary"
+                        />
+                      </td>
+                    )}
 
                     <td className="py-3 px-3">
                       <div className="flex items-center gap-2.5 min-w-0">

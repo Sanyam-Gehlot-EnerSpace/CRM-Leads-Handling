@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '../api/client.js';
 import { useAuth } from '../api/authContext.jsx';
+import { PERMISSIONS, can } from '../config/permissions.js';
 import {
   Badge,
   Button,
@@ -72,7 +73,8 @@ export function SourcesPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const { addToast } = useToast();
-  const canManage = user?.role === 'admin' || user?.role === 'manager';
+  const canManage = can(user, PERMISSIONS.SOURCES_WRITE);
+  const canRotate = can(user, PERMISSIONS.SOURCES_ROTATE_KEY);
 
   const [showCreate, setShowCreate] = useState(false);
   const [name, setName] = useState('');
@@ -372,15 +374,17 @@ export function SourcesPage() {
                       {src.is_active ? 'Pause' : 'Activate'}
                     </Button>
 
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={rotateMutation.isPending}
-                      onClick={() => rotateMutation.mutate(src.id)}
-                    >
-                      <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                      Rotate Key
-                    </Button>
+                    {canRotate && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={rotateMutation.isPending}
+                        onClick={() => rotateMutation.mutate(src.id)}
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                        Rotate Key
+                      </Button>
+                    )}
                   </>
                 )}
               </div>

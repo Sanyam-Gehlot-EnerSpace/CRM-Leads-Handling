@@ -9,7 +9,10 @@ import { useOutletContext, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import { apiFetch, downloadCsvExport } from '../api/client.js';
+import { useAuth } from '../api/authContext.jsx';
+import { PERMISSIONS, can } from '../config/permissions.js';
 import { useDebounce } from '../hooks/useDebounce.js';
+import { validateFilterDateRange } from '../validators/schemas.js';
 import { Button, useToast } from '../components/ui/index.js';
 import { Filters, KanbanBoard, LeadDrawer, LeadsTable } from '../components/leads/index.js';
 import { STATUS_META } from '../styles/tokens.js';
@@ -44,6 +47,12 @@ function buildLeadsQueryString({ page, limit, q, source, status, assignee, from,
  * Returns: Leads workspace JSX.
  */
 export function LeadsPage() {
+  const { user } = useAuth();
+  const canReadSources = can(user, PERMISSIONS.SOURCES_READ);
+  const canAssign = can(user, PERMISSIONS.LEADS_ASSIGN);
+  const canBulk = can(user, PERMISSIONS.LEADS_BULK);
+  const canDelete = can(user, PERMISSIONS.LEADS_DELETE);
+
   const outletContext = useOutletContext() || {};
   const latestHighlightId = outletContext.latestHighlightId || null;
   const queryClient = useQueryClient();
@@ -91,16 +100,18 @@ export function LeadsPage() {
   );
 
   const listQueryKey = useMemo(() => ['leads', 'list', queryParams], [queryParams]);
+  const dateRangeError = validateFilterDateRange(effectiveFilters.from, effectiveFilters.to);
 
   const leadsQuery = useQuery({
     queryKey: listQueryKey,
     queryFn: () => apiFetch(`/leads?${buildLeadsQueryString(queryParams)}`),
+    enabled: !dateRangeError,
     placeholderData: keepPreviousData,
   });
 
   const sourcesQuery = useQuery({
-    queryKey: ['sources'],
-    queryFn: () => apiFetch('/sources'),
+    queryKey: [canReadSources ? 'sources' : 'dashboard', 'filter-sources'],
+    queryFn: () => apiFetch(canReadSources ? '/sources' : '/dashboard/sources'),
     staleTime: 60_000,
   });
 
@@ -295,6 +306,7 @@ export function LeadsPage() {
         onResetFilters={handleResetFilters}
         sources={sources}
         users={users}
+        canAssign={canAssign}
         totalCount={pagination.total}
         exporting={exporting}
         onExportCsv={handleExportCsv}
@@ -333,6 +345,7 @@ export function LeadsPage() {
           onPageChange={setPage}
           onSelectLead={handleSelectLead}
           users={users}
+          canBulk={canBulk}
           onBulkUpdate={(payload) => bulkMutation.mutateAsync(payload)}
           bulkPending={bulkMutation.isPending}
           latestHighlightId={latestHighlightId}
@@ -341,7 +354,13 @@ export function LeadsPage() {
         />
       )}
 
-      <LeadDrawer leadId={activeLeadId} onClose={handleCloseDrawer} users={users} />
+      <LeadDrawer
+        leadId={activeLeadId}
+        onClose={handleCloseDrawer}
+        users={users}
+        canAssign={canAssign}
+        canDelete={canDelete}
+      />
     </div>
   );
 }

@@ -19,15 +19,8 @@ import {
 import { AlertCircle, BarChart3, Clock, RefreshCw, Target, TrendingUp } from 'lucide-react';
 import { apiFetch } from '../api/client.js';
 import { Badge, Button, Card, EmptyState, Skeleton } from '../components/ui/index.js';
-import { COLORS, STATUS_META } from '../styles/tokens.js';
-
-const FUNNEL_COLORS = {
-  new: COLORS.indigoPrimary,
-  contacted: COLORS.skyBlue,
-  qualified: COLORS.peach,
-  converted: COLORS.accentGreen,
-  lost: COLORS.muted,
-};
+import { STATUS_META, getChartColors } from '../styles/tokens.js';
+import { useTheme } from '../styles/themeContext.jsx';
 
 /**
  * Checks whether the user prefers reduced motion.
@@ -70,6 +63,8 @@ function FunnelTooltip({ active, payload }) {
  * Returns: Analytics page JSX.
  */
 export function AnalyticsPage() {
+  const { theme } = useTheme();
+  const chartColors = getChartColors(theme);
   const analyticsQuery = useQuery({
     queryKey: ['dashboard', 'analytics'],
     queryFn: () => apiFetch('/dashboard/analytics'),
@@ -77,6 +72,16 @@ export function AnalyticsPage() {
 
   const funnel = useMemo(() => analyticsQuery.data?.funnel || [], [analyticsQuery.data]);
   const channels = useMemo(() => analyticsQuery.data?.channels || [], [analyticsQuery.data]);
+  const funnelColors = useMemo(
+    () => ({
+      new: chartColors.indigoPrimary,
+      contacted: chartColors.skyBlue,
+      qualified: chartColors.peach,
+      converted: chartColors.accentGreen,
+      lost: chartColors.muted,
+    }),
+    [chartColors]
+  );
 
   const totalFunnelLeads = useMemo(
     () => funnel.reduce((sum, item) => sum + (Number(item.count) || 0), 0),
@@ -93,9 +98,9 @@ export function AnalyticsPage() {
           totalFunnelLeads > 0
             ? Number((((Number(item.count) || 0) / totalFunnelLeads) * 100).toFixed(1))
             : 0,
-        color: FUNNEL_COLORS[item.status] || COLORS.indigoPrimary,
+        color: funnelColors[item.status] || chartColors.indigoPrimary,
       })),
-    [funnel, totalFunnelLeads]
+    [funnel, totalFunnelLeads, funnelColors, chartColors]
   );
 
   const summary = useMemo(() => {
@@ -228,7 +233,7 @@ export function AnalyticsPage() {
               >
                 <CartesianGrid
                   horizontal={false}
-                  stroke={COLORS.trackGrey}
+                  stroke={chartColors.trackGrey}
                   strokeDasharray="4 4"
                 />
                 <XAxis
@@ -236,7 +241,7 @@ export function AnalyticsPage() {
                   axisLine={false}
                   tickLine={false}
                   allowDecimals={false}
-                  tick={{ fill: COLORS.muted, fontSize: 11, fontWeight: 600 }}
+                  tick={{ fill: chartColors.muted, fontSize: 11, fontWeight: 600 }}
                 />
                 <YAxis
                   type="category"
@@ -244,7 +249,7 @@ export function AnalyticsPage() {
                   axisLine={false}
                   tickLine={false}
                   width={84}
-                  tick={{ fill: COLORS.ink, fontSize: 12, fontWeight: 700 }}
+                  tick={{ fill: chartColors.ink, fontSize: 12, fontWeight: 700 }}
                 />
                 <Tooltip
                   cursor={{ fill: 'rgba(185, 189, 247, 0.14)', radius: 10 }}

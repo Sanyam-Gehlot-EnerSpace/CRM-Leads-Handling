@@ -4,7 +4,7 @@
  * TECHNICAL NOTES: Connects `useLeadStream` once at the authenticated shell level so live lead toasts work on any page.
  */
 
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '../../api/client.js';
@@ -27,6 +27,8 @@ function getPageTitle(pathname, search) {
   if (pathname === '/sources') return 'Lead Sources';
   if (pathname === '/import') return 'Bulk Import';
   if (pathname === '/analytics') return 'Analytics';
+  if (pathname === '/audit') return 'Audit Logs';
+  if (pathname === '/notifications') return 'Notifications';
   if (pathname === '/settings') return 'Workspace Settings';
   return 'LeadPulse';
 }
@@ -40,12 +42,17 @@ function getPageTitle(pathname, search) {
 export function AppShell() {
   const location = useLocation();
   const { addToast } = useToast();
-  const [unreadCount, setUnreadCount] = useState(0);
 
   const { data: settingsData } = useQuery({
     queryKey: ['settings'],
     queryFn: () => apiFetch('/settings'),
     staleTime: 60_000,
+  });
+
+  const { data: unreadData } = useQuery({
+    queryKey: ['notifications', 'unread-count'],
+    queryFn: () => apiFetch('/notifications/unread-count'),
+    staleTime: 15_000,
   });
 
   const handleStreamEvent = useCallback(
@@ -54,7 +61,6 @@ export function AppShell() {
       if (!lead) return;
 
       if (eventName === 'lead.created') {
-        setUnreadCount((c) => c + 1);
         addToast({
           title: `New lead: ${lead.full_name}`,
           description: `Captured via ${lead.source_name || lead.source_key || 'Webhook'}`,
@@ -77,20 +83,19 @@ export function AppShell() {
   });
 
   const title = getPageTitle(location.pathname, location.search);
+  const unreadCount = unreadData?.unreadCount ?? 0;
 
   return (
     <div className="min-h-screen p-2 sm:p-4 lg:p-6 pb-20 lg:pb-6 flex justify-center">
       <div className="w-full max-w-[1440px] glass-panel rounded-panel shadow-soft border border-white/70 p-4 sm:p-6 flex gap-5">
-        <FloatingSidebar
-          unreadCount={unreadCount}
-          onClearUnread={() => setUnreadCount(0)}
-        />
+        <FloatingSidebar unreadCount={unreadCount} onClearUnread={() => {}} />
 
         <div className="flex-1 min-w-0 flex flex-col">
           <TopBar
             title={title}
             workspaceName={settingsData?.settings?.workspace_name}
             streamConnected={connected}
+            unreadCount={unreadCount}
           />
           <main className="flex-1 min-w-0">
             <Outlet context={{ latestHighlightId }} />

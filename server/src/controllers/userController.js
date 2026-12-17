@@ -1,10 +1,10 @@
 /**
  * FILE: server/src/controllers/userController.js
- * PURPOSE (plain English): Handles requests to list team members so leads can be assigned to the right person.
- * TECHNICAL NOTES: Thin HTTP controller calling authService.getTeamMembers().
+ * PURPOSE (plain English): Handles requests to list team members and update user roles or active status (Admin only).
+ * TECHNICAL NOTES: Thin HTTP controller delegating to `authService`.
  */
 
-import { getTeamMembers } from '../services/authService.js';
+import { getTeamMembers, updateTeamMember } from '../services/authService.js';
 
 /**
  * Handles GET /api/users.
@@ -15,4 +15,15 @@ import { getTeamMembers } from '../services/authService.js';
 export async function listUsersController(_req, res) {
   const users = await getTeamMembers();
   res.json({ users });
+}
+
+/**
+ * Handles PATCH /api/users/:id.
+ * What: Updates a team member's role or active status.
+ * Why: Lets Admins manage team permissions directly from Settings.
+ * Returns: HTTP 200 `{ user }`.
+ */
+export async function updateUserController(req, res) {
+  const user = await updateTeamMember(req.params.id, req.body, req.user.id);
+  res.json({ user });
 }

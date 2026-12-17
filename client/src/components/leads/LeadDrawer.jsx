@@ -18,6 +18,7 @@ import {
   MessageSquarePlus,
   Phone,
   Send,
+  Trash2,
 } from 'lucide-react';
 import { apiFetch } from '../../api/client.js';
 import {
@@ -79,7 +80,13 @@ function describeActivity(activity) {
  * Why: Completes the full lead lifecycle without leaving the Leads table or Kanban board.
  * Returns: Memoized Drawer JSX element.
  */
-export const LeadDrawer = memo(function LeadDrawer({ leadId, onClose, users = [] }) {
+export const LeadDrawer = memo(function LeadDrawer({
+  leadId,
+  onClose,
+  users = [],
+  canAssign = true,
+  canDelete = false,
+}) {
   const queryClient = useQueryClient();
   const { addToast } = useToast();
   const [noteBody, setNoteBody] = useState('');
@@ -126,6 +133,23 @@ export const LeadDrawer = memo(function LeadDrawer({ leadId, onClose, users = []
       addToast({
         title: 'Could not save note',
         description: err.message || 'Please try again',
+        tone: 'error',
+      });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: () => apiFetch(`/leads/${leadId}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['leads'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      addToast({ title: 'Lead deleted', tone: 'info' });
+      onClose();
+    },
+    onError: (err) => {
+      addToast({
+        title: 'Could not delete lead',
+        description: err.message || 'Permission denied',
         tone: 'error',
       });
     },
@@ -185,6 +209,24 @@ export const LeadDrawer = memo(function LeadDrawer({ leadId, onClose, users = []
                   </div>
                 </div>
               </div>
+
+              {canDelete && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Delete lead"
+                  disabled={deleteMutation.isPending}
+                  onClick={() => {
+                    if (window.confirm(`Delete lead "${lead.full_name}" permanently?`)) {
+                      deleteMutation.mutate();
+                    }
+                  }}
+                  className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                >
+                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  Delete
+                </Button>
+              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-trackGrey/60">
@@ -206,7 +248,7 @@ export const LeadDrawer = memo(function LeadDrawer({ leadId, onClose, users = []
                 id="drawer-assignee"
                 label="Assigned Owner"
                 value={lead.assigned_to || ''}
-                disabled={updateMutation.isPending}
+                disabled={!canAssign || updateMutation.isPending}
                 onChange={(e) =>
                   updateMutation.mutate({ assigned_to: e.target.value || null })
                 }
@@ -218,6 +260,37 @@ export const LeadDrawer = memo(function LeadDrawer({ leadId, onClose, users = []
                   </option>
                 ))}
               </Select>
+            </div>
+
+            <div className="pt-2 border-t border-trackGrey/60">
+              <label htmlFor="drawer-followup" className="block text-xs font-semibold text-ink mb-1">
+                Follow-up Reminder Date
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  id="drawer-followup"
+                  type="date"
+                  min={new Date().toISOString().slice(0, 10)}
+                  value={lead.follow_up_at ? String(lead.follow_up_at).slice(0, 10) : ''}
+                  disabled={updateMutation.isPending}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    updateMutation.mutate({
+                      follow_up_at: val ? `${val}T09:00:00.000Z` : null,
+                    });
+                  }}
+                  className="bg-white border border-trackGrey rounded-2xl px-3 py-1.5 text-xs font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-indigoPrimary/30"
+                />
+                {lead.follow_up_at && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => updateMutation.mutate({ follow_up_at: null })}
+                  >
+                    Clear
+                  </Button>
+                )}
+              </div>
             </div>
           </Card>
 

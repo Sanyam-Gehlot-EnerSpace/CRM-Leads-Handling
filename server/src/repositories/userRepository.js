@@ -81,3 +81,38 @@ export async function listAssignableAgents(client = null) {
   );
   return fallbackResult.rows;
 }
+
+/**
+ * Updates a user's role or active flag in PostgreSQL.
+ * What: Applies partial updates to `role` and/or `is_active` for one user UUID.
+ * Why: Enables Admin user management in Settings.
+ * Returns: Updated safe user row or null.
+ */
+export async function updateUserById(id, patch) {
+  const sets = [];
+  const params = [];
+  let idx = 1;
+
+  if (patch.role !== undefined) {
+    sets.push(`role = $${idx++}`);
+    params.push(patch.role);
+  }
+  if (patch.is_active !== undefined) {
+    sets.push(`is_active = $${idx++}`);
+    params.push(patch.is_active);
+  }
+
+  if (sets.length === 0) {
+    return findUserById(id);
+  }
+
+  params.push(id);
+  const res = await query(
+    `UPDATE users
+     SET ${sets.join(', ')}
+     WHERE id = $${idx}
+     RETURNING id, name, email, role, avatar_url, is_active, created_at`,
+    params
+  );
+  return res.rows[0] || null;
+}

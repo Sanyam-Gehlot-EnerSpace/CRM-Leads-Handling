@@ -1,10 +1,11 @@
 /**
  * FILE: server/src/services/dashboardService.js
- * PURPOSE (plain English): Turns raw database numbers into ready-to-render KPI cards, chart series, channel percentages, and a plain-English growth insight sentence.
+ * PURPOSE (plain English): Turns raw database numbers into ready-to-render KPI cards, chart series, channel percentages, and a plain-English growth insight sentence, scoped by user permissions.
  * TECHNICAL NOTES: Safely handles zero-lead edge cases without NaN or division-by-zero errors.
  */
 
 import { LEAD_STATUSES } from '../config/constants.js';
+import { PERMISSIONS, hasPermission } from '../config/permissions.js';
 import {
   fetchChannelAnalytics,
   fetchKpiAggregates,
@@ -14,6 +15,19 @@ import {
 } from '../repositories/dashboardRepository.js';
 
 const DONUT_PALETTE = ['#3B3F9E', '#8FD18A', '#8CC4F8', '#B9BDF7', '#F7C98B', '#9CA3AF'];
+
+/**
+ * Resolves owner scope UUID for dashboard/analytics queries based on caller permissions.
+ * What: Returns `null` for Admin/Manager (`analytics:read_all`), or `actor.id` for Sales Staff.
+ * Why: Enforces strict row-level KPI isolation for Sales Staff across all dashboard endpoints.
+ * Returns: UUID string or null.
+ */
+function resolveDashboardScope(actor) {
+  if (!actor || hasPermission(actor.role, PERMISSIONS.ANALYTICS_READ_ALL)) {
+    return null;
+  }
+  return actor.id;
+}
 
 /**
  * Computes percentage growth between a current and previous period safely.
@@ -31,11 +45,12 @@ function calcPercentChange(current, prev) {
 /**
  * Formats the 4 dashboard KPI cards with values, trends, and sparkline arrays.
  * What: Computes Total Leads, New Leads Today, Conversion Rate, and Win Rate (Lead Quality).
- * Why: Keeps frontend KPI cards purely presentational.
- * Returns: Structured `{ totalLeads, newToday, conversionRate, winRate }`.
+ * Why: Keeps frontend KPI cards purely presentational and role-scoped.
+ * Returns: Structured `{ totalLeads, newToday, conversionRate, winRate, scope }`.
  */
-export async function getDashboardKpis() {
-  const { summary, dailySpark, weeklyBars } = await fetchKpiAggregates();
+export async function getDashboardKpis(actor = null) {
+  const assignedTo = resolveDashboardScope(actor);
+  const { summary, dailySpark, weeklyBars } = await fetchKpiAggregates(assignedTo);
 
   const total = summary.total_leads || 0;
   const totalTrend = calcPercentChange(summary.current_30d, summary.prev_30d);
@@ -61,6 +76,7 @@ export async function getDashboardKpis() {
   const winTrend = Number((currWin - prevWin).toFixed(1));
 
   return {
+    scope: assignedTo ? 'own' : 'all',
     totalLeads: {
       value: total,
       trend: totalTrend,
@@ -98,20 +114,22 @@ export async function getDashboardKpis() {
  * Why: Drives the main rounded-pill bar chart on the Dashboard.
  * Returns: `{ range, series }`.
  */
-export async function getDashboardTimeline(range = 'year') {
+export async function getDashboardTimeline(range = 'year', actor = null) {
+  const assignedTo = resolveDashboardScope(actor);
   const safeRange = ['week', 'month', 'year'].includes(range) ? range : 'year';
-  const series = await fetchTimelineSeries(safeRange);
+  const series = await fetchTimelineSeries(safeRange, assignedTo);
   return { range: safeRange, series };
 }
 
 /**
  * Returns source breakdown with percentages and consistent palette colors.
- * What: Calculates percentage shares across active sources.
+ * What: Calculates percentage shares across active sources for the caller's scope.
  * Why: Powers the Lead Source Distribution donut chart and legend.
  * Returns: `{ total, sources }`.
  */
-export async function getDashboardSources() {
-  const rows = await fetchSourceDistribution();
+export async function getDashboardSources(actor = null) {
+  const assignedTo = resolveDashboardScope(actor);
+  const rows = await fetchSourceDistribution(assignedTo);
   const total = rows.reduce((sum, row) => sum + row.count, 0);
 
   const sources = rows.map((row, index) => ({
@@ -129,28 +147,32 @@ export async function getDashboardSources() {
 
 /**
  * Returns the latest leads for the Recent / Follow-up carousel.
- * What: Delegates to `fetchRecentLeads`.
+ * What: Delegates to `fetchRecentLeads` scoped by user permissions.
  * Why: Surfaces fresh leads directly on the Dashboard.
  * Returns: `{ leads }`.
  */
-export async function getDashboardRecent() {
-  const leads = await fetchRecentLeads(12);
+export async function getDashboardRecent(actor = null) {
+  const assignedTo = resolveDashboardScope(actor);
+  const leads = await fetchRecentLeads(12, assignedTo);
   return { leads };
 }
 
 /**
  * Generates an automatic plain-English insight sentence for the Dashboard InsightBanner.
- * What: Finds the source with the strongest positive 30-day growth (or top share if no prior period exists).
- * Why: Highlights actionable channel momentum at a glance, matching the reference dashboard banner.
+ * What: Finds the source with the strongest positive 30-day growth within the caller's scope.
+ * Why: Highlights actionable channel momentum at a glance.
  * Returns: `{ message, sourceName, growthPct }`.
  */
-export async function getDashboardInsight() {
-  const rows = await fetchSourceDistribution();
+export async function getDashboardInsight(actor = null) {
+  const assignedTo = resolveDashboardScope(actor);
+  const rows = await fetchSourceDistribution(assignedTo);
   const total = rows.reduce((sum, r) => sum + r.count, 0);
 
   if (total === 0) {
     return {
-      message: 'Connect your first website form or ad channel to start tracking lead momentum!',
+      message: assignedTo
+        ? 'No leads assigned to you yet. New leads will appear here automatically!'
+        : 'Connect your first website form or ad channel to start tracking lead momentum!',
       sourceName: null,
       growthPct: 0,
     };
@@ -177,7 +199,7 @@ export async function getDashboardInsight() {
   const top = rows[0];
   const topPct = Math.round((top.count / total) * 100);
   return {
-    message: `${top.name} leads your pipeline, driving ${topPct}% of all captured inquiries.`,
+    message: `${top.name} leads your pipeline, driving ${topPct}% of captured inquiries.`,
     sourceName: top.name,
     growthPct: 0,
   };
@@ -186,11 +208,12 @@ export async function getDashboardInsight() {
 /**
  * Formats pipeline funnel and per-channel analytics for the Analytics page.
  * What: Orders funnel stages canonically (`new` -> `lost`) and calculates conversion percentages per channel.
- * Why: Supplies the Analytics view with clean, chart-ready data.
- * Returns: `{ funnel, channels }`.
+ * Why: Supplies the Analytics view with clean, role-scoped chart data.
+ * Returns: `{ scope, funnel, channels }`.
  */
-export async function getAnalyticsOverview() {
-  const { funnel, channels } = await fetchChannelAnalytics();
+export async function getAnalyticsOverview(actor = null) {
+  const assignedTo = resolveDashboardScope(actor);
+  const { funnel, channels } = await fetchChannelAnalytics(assignedTo);
   const funnelMap = new Map(funnel.map((f) => [f.status, f.count]));
 
   const orderedFunnel = LEAD_STATUSES.map((status) => ({
@@ -204,6 +227,7 @@ export async function getAnalyticsOverview() {
   }));
 
   return {
+    scope: assignedTo ? 'own' : 'all',
     funnel: orderedFunnel,
     channels: enrichedChannels,
   };

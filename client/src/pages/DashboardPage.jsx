@@ -9,14 +9,15 @@ import { useOutletContext } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import { apiFetch } from '../api/client.js';
-import { Button, Card, Skeleton } from '../components/ui/index.js';
+import { Badge, Button, Card, Skeleton } from '../components/ui/index.js';
 import {
   KpiCard,
   LeadsBarChart,
   RecentLeadsCarousel,
   SourceDonut,
 } from '../components/dashboard/index.js';
-import { COLORS } from '../styles/tokens.js';
+import { getChartColors } from '../styles/tokens.js';
+import { useTheme } from '../styles/themeContext.jsx';
 
 /**
  * Renders 4 pulsing skeleton placeholders matching the KPI card strip height.
@@ -53,6 +54,8 @@ export function DashboardPage() {
   const outletContext = useOutletContext() || {};
   const latestHighlightId = outletContext.latestHighlightId || null;
   const [range, setRange] = useState('year');
+  const { theme } = useTheme();
+  const chartColors = getChartColors(theme);
 
   const kpisQuery = useQuery({
     queryKey: ['dashboard', 'kpis'],
@@ -118,6 +121,12 @@ export function DashboardPage() {
         </div>
       )}
 
+      {kpis?.scope === 'own' && (
+        <div className="flex items-center justify-between gap-2 px-1">
+          <Badge tone="indigo">Showing your assigned pipeline only</Badge>
+        </div>
+      )}
+
       {/* Row 1: 4 KPI Cards (4 -> 2 -> 1 columns) */}
       {kpisQuery.isLoading ? (
         <KpiRowSkeleton />
@@ -133,7 +142,7 @@ export function DashboardPage() {
             trendLabel={kpis?.totalLeads?.label || 'this month'}
             variant="bars"
             series={kpis?.totalLeads?.series || []}
-            accentColor={COLORS.indigoPrimary}
+            accentColor={chartColors.indigoPrimary}
           />
 
           <KpiCard
@@ -143,7 +152,7 @@ export function DashboardPage() {
             trendLabel={kpis?.newToday?.label || 'vs daily avg'}
             variant="area"
             series={kpis?.newToday?.series || []}
-            accentColor={COLORS.skyBlue}
+            accentColor={chartColors.skyBlue}
           />
 
           <KpiCard
@@ -155,7 +164,7 @@ export function DashboardPage() {
             trendLabel={kpis?.conversionRate?.label || 'this month'}
             variant="bars"
             series={kpis?.conversionRate?.series || []}
-            accentColor={COLORS.accentGreen}
+            accentColor={chartColors.accentGreen}
           />
 
           <KpiCard
@@ -166,7 +175,7 @@ export function DashboardPage() {
             trend={kpis?.winRate?.trend ?? 0}
             trendLabel={kpis?.winRate?.label || 'win quality'}
             variant="gauge"
-            accentColor={COLORS.accentGreen}
+            accentColor={chartColors.accentGreen}
             subtitle={
               kpis?.winRate
                 ? `${kpis.winRate.convertedCount ?? 0} won`

@@ -6,6 +6,7 @@
 
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
+import { getPermissionsForRole, hasPermission } from '../config/permissions.js';
 import { AppError } from '../utils/errors.js';
 import { findUserById } from '../repositories/userRepository.js';
 
@@ -52,7 +53,10 @@ export async function authenticate(req, _res, next) {
       });
     }
 
-    req.user = user;
+    req.user = {
+      ...user,
+      permissions: getPermissionsForRole(user.role),
+    };
     return next();
   } catch (err) {
     return next(err);
@@ -82,6 +86,37 @@ export function requireRole(...allowedRoles) {
           statusCode: 403,
           code: 'FORBIDDEN',
           details: { requiredRoles: allowedRoles, currentRole: req.user.role },
+        })
+      );
+    }
+
+    return next();
+  };
+}
+
+/**
+ * Restricts route access to users whose role includes the required permission(s).
+ * What: Checks `req.user.role` against `server/src/config/permissions.js`.
+ * Why: Enforces fine-grained capability rules consistently on every API endpoint.
+ * Returns: Express middleware `(req, res, next)`.
+ */
+export function requirePermission(permissionOrList) {
+  return (req, _res, next) => {
+    if (!req.user) {
+      return next(
+        new AppError('Authentication required', {
+          statusCode: 401,
+          code: 'UNAUTHORIZED',
+        })
+      );
+    }
+
+    if (!hasPermission(req.user.role, permissionOrList)) {
+      return next(
+        new AppError('You do not have permission to perform this action', {
+          statusCode: 403,
+          code: 'FORBIDDEN',
+          details: { requiredPermission: permissionOrList, currentRole: req.user.role },
         })
       );
     }

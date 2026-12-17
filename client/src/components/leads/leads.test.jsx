@@ -12,6 +12,7 @@ import { ToastProvider } from '../ui/index.js';
 import { Filters, KanbanBoard, LeadDrawer, LeadsTable } from './index.js';
 import { LeadsPage } from '../../pages/LeadsPage.jsx';
 import * as apiClient from '../../api/client.js';
+import * as authCtx from '../../api/authContext.jsx';
 
 const SAMPLE_USERS = [
   { id: 'u1', name: 'Liam Carter', role: 'agent' },
@@ -241,6 +242,10 @@ describe('Phase 8A — Leads Workspace (Table, Kanban, Drawer, Filters)', () => 
   });
 
   it('integrates Table, Kanban, CSV export, and LeadDrawer in LeadsPage', async () => {
+    vi.spyOn(authCtx, 'useAuth').mockReturnValue({
+      user: { id: 'admin-1', name: 'Aarav Mehta', role: 'admin' },
+      logout: vi.fn(),
+    });
     vi.spyOn(apiClient, 'apiFetch').mockImplementation(async (path) => {
       if (path.startsWith('/leads?')) {
         return {

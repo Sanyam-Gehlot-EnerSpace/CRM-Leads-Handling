@@ -396,6 +396,7 @@ export async function updateLeadFields(client, id, patch) {
     phone_e164: 'phone_e164',
     message: 'message',
     campaign: 'campaign',
+    follow_up_at: 'follow_up_at',
   };
 
   for (const [key, col] of Object.entries(columnMap)) {
@@ -440,5 +441,65 @@ export async function insertLeadNote(client, { leadId, authorId, body }) {
     ...note,
     author_name: userRes.rows[0]?.author_name || 'Team Member',
     author_avatar: userRes.rows[0]?.author_avatar || null,
+  };
+}
+
+/**
+ * Deletes a lead record by UUID inside a transaction (cascades to notes & activities).
+ * What: Removes a lead from `leads` table and returns deleted ID.
+ * Why: Supports Admin/Manager lead deletion while PostgreSQL ON DELETE CASCADE cleans child rows.
+ * Returns: Deleted row `{ id, full_name }` or null.
+ */
+export async function deleteLeadRow(client, id) {
+  const res = await client.query(
+    `DELETE FROM leads
+     WHERE id = $1
+     RETURNING id, full_name, assigned_to`,
+    [id]
+  );
+  return res.rows[0] || null;
+}
+
+/**
+ * Lists paginated workspace audit log entries from `lead_activities` (Admin only).
+ * What: Joins `lead_activities` with lead name, actor name/role, and source name.
+ * Why: Gives Admins a centralized audit trail across lead captures, merges, reassignments, and stage moves.
+ * Returns: `{ logs, total }`.
+ */
+export async function listAuditLogs({ page = 1, limit = 30, type = '' } = {}) {
+  const offset = (page - 1) * limit;
+  const conditions = [];
+  const params = [];
+  let idx = 1;
+
+  if (type) {
+    conditions.push(`a.type = $${idx++}`);
+    params.push(type);
+  }
+
+  const whereSql = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+  const countRes = await query(
+    `SELECT COUNT(*)::int AS total FROM lead_activities a ${whereSql}`,
+    params
+  );
+
+  const listParams = [...params, limit, offset];
+  const rowsRes = await query(
+    `SELECT a.id, a.lead_id, a.type, a.meta, a.created_at,
+            l.full_name AS lead_name, l.email AS lead_email,
+            u.name AS actor_name, u.role AS actor_role
+     FROM lead_activities a
+     LEFT JOIN leads l ON l.id = a.lead_id
+     LEFT JOIN users u ON u.id = a.actor_id
+     ${whereSql}
+     ORDER BY a.created_at DESC
+     LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+    listParams
+  );
+
+  return {
+    logs: rowsRes.rows,
+    total: countRes.rows[0]?.total || 0,
   };
 }

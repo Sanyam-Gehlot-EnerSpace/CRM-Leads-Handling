@@ -11,11 +11,14 @@ import {
   KanbanSquare,
   LayoutGrid,
   Settings,
+  ShieldCheck,
   UploadCloud,
   Users,
   Webhook,
 } from 'lucide-react';
 import clsx from 'clsx';
+import { useAuth } from '../../api/authContext.jsx';
+import { PERMISSIONS, can } from '../../config/permissions.js';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutGrid, match: (loc) => loc.pathname === '/' },
@@ -35,12 +38,14 @@ const NAV_ITEMS = [
     to: '/sources',
     label: 'Sources',
     icon: Webhook,
+    permission: PERMISSIONS.SOURCES_READ,
     match: (loc) => loc.pathname === '/sources',
   },
   {
     to: '/import',
     label: 'Import',
     icon: UploadCloud,
+    permission: PERMISSIONS.IMPORT_RUN,
     match: (loc) => loc.pathname === '/import',
   },
   {
@@ -49,16 +54,27 @@ const NAV_ITEMS = [
     icon: BarChart3,
     match: (loc) => loc.pathname === '/analytics',
   },
+  {
+    to: '/audit',
+    label: 'Audit Logs',
+    icon: ShieldCheck,
+    permission: PERMISSIONS.AUDIT_READ,
+    match: (loc) => loc.pathname === '/audit',
+  },
 ];
 
 /**
  * Renders the floating pill sidebar on desktop and compact bottom nav on mobile/tablet.
- * What: Maps primary navigation links plus bottom-pinned notifications and settings buttons.
- * Why: Matches the floating capsule sidebar geometry of the reference dashboard.
+ * What: Maps role-filtered navigation links plus bottom-pinned notifications and settings buttons.
+ * Why: Matches the floating capsule sidebar geometry while hiding unauthorized routes per role.
  * Returns: Fragment with desktop `<aside>` and mobile `<nav>`.
  */
 export function FloatingSidebar({ unreadCount = 0, onClearUnread }) {
   const location = useLocation();
+  const { user } = useAuth();
+  const visibleItems = NAV_ITEMS.filter(
+    (item) => !item.permission || can(user, item.permission)
+  );
 
   return (
     <>
@@ -68,7 +84,7 @@ export function FloatingSidebar({ unreadCount = 0, onClearUnread }) {
         className="hidden lg:flex flex-col items-center justify-between w-[68px] shrink-0 py-4 px-2 bg-white/90 rounded-[36px] shadow-pill border border-white/80 self-stretch"
       >
         <nav className="flex flex-col items-center gap-2.5">
-          {NAV_ITEMS.map((item) => {
+          {visibleItems.map((item) => {
             const Icon = item.icon;
             const active = item.match(location);
             return (
@@ -93,15 +109,23 @@ export function FloatingSidebar({ unreadCount = 0, onClearUnread }) {
 
         <div className="flex flex-col items-center gap-2.5 pt-4 border-t border-trackGrey/60">
           <Link
-            to="/leads?status=new"
+            to="/notifications"
             onClick={onClearUnread}
-            title="New Lead Alerts"
-            aria-label={`New Lead Alerts (${unreadCount} new)`}
-            className="relative w-11 h-11 rounded-full flex items-center justify-center text-muted hover:text-indigoPrimary hover:bg-surface transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary"
+            title="Notifications"
+            aria-label={`Notifications (${unreadCount} unread)`}
+            aria-current={location.pathname === '/notifications' ? 'page' : undefined}
+            className={clsx(
+              'relative w-11 h-11 rounded-full flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary',
+              location.pathname === '/notifications'
+                ? 'bg-indigoPrimary text-white shadow-md'
+                : 'text-muted hover:text-indigoPrimary hover:bg-surface'
+            )}
           >
             <Bell className="w-[19px] h-[19px]" strokeWidth={2} />
             {unreadCount > 0 && (
-              <span className="absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-accentGreen ring-2 ring-white" />
+              <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-accentGreen text-[#1E2140] text-[10px] font-extrabold flex items-center justify-center ring-2 ring-white">
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </span>
             )}
           </Link>
 
@@ -127,7 +151,7 @@ export function FloatingSidebar({ unreadCount = 0, onClearUnread }) {
         aria-label="Mobile Navigation"
         className="lg:hidden fixed bottom-3 left-3 right-3 z-30 bg-white/95 backdrop-blur-md rounded-full shadow-pill border border-white px-3 py-2 flex items-center justify-around"
       >
-        {NAV_ITEMS.map((item) => {
+        {visibleItems.map((item) => {
           const Icon = item.icon;
           const active = item.match(location);
           return (

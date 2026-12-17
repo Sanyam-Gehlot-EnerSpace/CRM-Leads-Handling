@@ -8,6 +8,7 @@ import { memo } from 'react';
 import { Download, RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
 import { Button, Card, Segmented } from '../ui/index.js';
 import { STATUS_META } from '../../styles/tokens.js';
+import { MIN_DATE_STR, validateFilterDateRange } from '../../validators/schemas.js';
 
 const VIEW_OPTIONS = [
   { value: 'table', label: 'Table' },
@@ -43,6 +44,7 @@ export const Filters = memo(function Filters({
   onResetFilters,
   sources = [],
   users = [],
+  canAssign = true,
   totalCount = 0,
   exporting = false,
   onExportCsv,
@@ -56,6 +58,7 @@ export const Filters = memo(function Filters({
       filters.to ||
       (filters.sort && filters.sort !== 'newest')
   );
+  const dateRangeError = validateFilterDateRange(filters.from, filters.to);
 
   return (
     <Card className="p-4 space-y-3.5">
@@ -87,7 +90,7 @@ export const Filters = memo(function Filters({
             variant="secondary"
             size="sm"
             onClick={onExportCsv}
-            disabled={exporting}
+            disabled={exporting || Boolean(dateRangeError)}
             aria-label="Export filtered leads as CSV"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
@@ -131,25 +134,29 @@ export const Filters = memo(function Filters({
           ))}
         </select>
 
-        <select
-          aria-label="Filter by assignee"
-          value={filters.assignee}
-          onChange={(e) => onFilterChange('assignee', e.target.value)}
-          className={compactSelectClass}
-        >
-          <option value="">All Assignees</option>
-          <option value="unassigned">Unassigned</option>
-          {users.map((member) => (
-            <option key={member.id} value={member.id}>
-              {member.name}
-            </option>
-          ))}
-        </select>
+        {canAssign && (
+          <select
+            aria-label="Filter by assignee"
+            value={filters.assignee}
+            onChange={(e) => onFilterChange('assignee', e.target.value)}
+            className={compactSelectClass}
+          >
+            <option value="">All Assignees</option>
+            <option value="unassigned">Unassigned</option>
+            {users.map((member) => (
+              <option key={member.id} value={member.id}>
+                {member.name}
+              </option>
+            ))}
+          </select>
+        )}
 
         <div className="inline-flex items-center gap-1.5">
           <input
             type="date"
             aria-label="From date"
+            min={MIN_DATE_STR}
+            max={filters.to || undefined}
             value={filters.from}
             onChange={(e) => onFilterChange('from', e.target.value)}
             className={compactSelectClass}
@@ -158,6 +165,7 @@ export const Filters = memo(function Filters({
           <input
             type="date"
             aria-label="To date"
+            min={filters.from || MIN_DATE_STR}
             value={filters.to}
             onChange={(e) => onFilterChange('to', e.target.value)}
             className={compactSelectClass}
@@ -184,6 +192,12 @@ export const Filters = memo(function Filters({
           </Button>
         )}
       </div>
+
+      {dateRangeError && (
+        <p role="alert" className="text-xs font-semibold text-rose-600">
+          {dateRangeError}
+        </p>
+      )}
     </Card>
   );
 });

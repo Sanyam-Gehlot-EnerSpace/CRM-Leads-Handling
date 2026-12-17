@@ -6,22 +6,27 @@
 
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { LogOut, Save, Shield, Sliders, Users } from 'lucide-react';
+import { Contrast, LogOut, Moon, Palette, Save, Shield, Sliders, Sun, Type, Users } from 'lucide-react';
 import { apiFetch } from '../api/client.js';
 import { useAuth } from '../api/authContext.jsx';
+import { useTheme } from '../styles/themeContext.jsx';
+import { PERMISSIONS, can } from '../config/permissions.js';
+import { settingsFormSchema } from '../validators/schemas.js';
 import { Avatar, Badge, Button, Card, Input, Skeleton, useToast } from '../components/ui/index.js';
 
 /**
  * Phase 8B Workspace Settings & Team page.
- * What: Shows current profile, editable workspace dedup/country rules, and team directory.
- * Why: Allows admins/managers to tune lead processing rules live without editing environment files.
+ * What: Shows current profile, editable workspace dedup/country rules (Admin only), and team directory with Admin role/status controls.
+ * Why: Allows Admins to tune lead processing rules and manage team access live.
  * Returns: Settings page JSX.
  */
 export function SettingsPage() {
   const { user, logout } = useAuth();
+  const { theme, setTheme, largeFont, toggleLargeFont } = useTheme();
   const queryClient = useQueryClient();
   const { addToast } = useToast();
-  const canEdit = user?.role === 'admin' || user?.role === 'manager';
+  const canEdit = can(user, PERMISSIONS.SETTINGS_MANAGE);
+  const canManageUsers = can(user, PERMISSIONS.USERS_MANAGE);
 
   const [workspaceName, setWorkspaceName] = useState('');
   const [dedupWindowDays, setDedupWindowDays] = useState(30);
@@ -66,32 +71,41 @@ export function SettingsPage() {
     },
   });
 
+  const userUpdateMutation = useMutation({
+    mutationFn: ({ targetId, patch }) =>
+      apiFetch(`/users/${targetId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(patch),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['users'] });
+      addToast({ title: 'Team member updated', tone: 'success' });
+    },
+    onError: (err) => {
+      addToast({
+        title: 'Could not update team member',
+        description: err.message || 'Permission denied',
+        tone: 'error',
+      });
+    },
+  });
+
   const handleSubmit = (e) => {
     e.preventDefault();
     setFormError('');
 
-    const trimmedName = workspaceName.trim();
-    const country = defaultCountry.trim().toUpperCase();
-    const days = Number(dedupWindowDays);
-
-    if (trimmedName.length < 2) {
-      setFormError('Workspace name must be at least 2 characters.');
-      return;
-    }
-    if (!Number.isInteger(days) || days < 1 || days > 365) {
-      setFormError('Dedup window must be a whole number between 1 and 365 days.');
-      return;
-    }
-    if (!/^[A-Z]{2}$/.test(country)) {
-      setFormError('Default country must be a 2-letter ISO code (e.g. US, IN, GB).');
-      return;
-    }
-
-    saveMutation.mutate({
-      workspace_name: trimmedName,
-      dedup_window_days: days,
-      default_country: country,
+    const parsed = settingsFormSchema.safeParse({
+      workspace_name: workspaceName,
+      dedup_window_days: dedupWindowDays,
+      default_country: defaultCountry,
     });
+
+    if (!parsed.success) {
+      setFormError(parsed.error.errors[0]?.message || 'Check your workspace settings.');
+      return;
+    }
+
+    saveMutation.mutate(parsed.data);
   };
 
   const team = usersQuery.data?.users || [];
@@ -196,6 +210,65 @@ export function SettingsPage() {
         </Card>
       </div>
 
+      {/* Appearance & Accessibility */}
+      <Card className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Palette className="w-4 h-4 text-indigoPrimary" aria-hidden="true" />
+            <h2 className="text-sm font-extrabold text-ink uppercase tracking-wider">
+              Appearance &amp; Accessibility
+            </h2>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={largeFont}
+            onClick={toggleLargeFont}
+            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface border border-trackGrey text-xs font-semibold text-ink hover:border-indigoPrimary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary"
+          >
+            <Type className="w-3.5 h-3.5 text-indigoPrimary" aria-hidden="true" />
+            <span>Larger Text: {largeFont ? 'On' : 'Off'}</span>
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" role="radiogroup" aria-label="Theme selection">
+          {[
+            { id: 'light', title: 'Light Pastel', desc: 'Frosted lavender & sky palette', icon: Sun },
+            { id: 'dark', title: 'Dark Slate', desc: 'Low-glare night mode', icon: Moon },
+            {
+              id: 'high-contrast',
+              title: 'High Contrast',
+              desc: 'WCAG AAA contrast, crisp borders, no blur',
+              icon: Contrast,
+            },
+          ].map((opt) => {
+            const IconComp = opt.icon;
+            const selected = theme === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                onClick={() => setTheme(opt.id)}
+                className={`text-left p-4 rounded-2xl border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary ${
+                  selected
+                    ? 'bg-indigoPrimary/10 border-indigoPrimary ring-2 ring-indigoPrimary/25'
+                    : 'bg-surface/80 border-trackGrey hover:border-indigoPrimary/50'
+                }`}
+              >
+                <div className="flex items-center gap-2 mb-1">
+                  <IconComp className="w-4 h-4 text-indigoPrimary" aria-hidden="true" />
+                  <span className="text-sm font-bold text-ink">{opt.title}</span>
+                </div>
+                <p className="text-xs text-muted">{opt.desc}</p>
+              </button>
+            );
+          })}
+        </div>
+      </Card>
+
       {/* Team Directory */}
       <Card className="p-0 overflow-hidden">
         <div className="px-5 py-4 border-b border-trackGrey/70 flex items-center justify-between gap-2">
@@ -230,10 +303,46 @@ export function SettingsPage() {
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <Badge tone="indigo">{member.role}</Badge>
-                  <Badge tone={member.is_active ? 'green' : 'neutral'}>
-                    {member.is_active ? 'Active' : 'Inactive'}
-                  </Badge>
+                  {canManageUsers && member.id !== user?.id ? (
+                    <>
+                      <select
+                        aria-label={`Change role for ${member.name}`}
+                        value={member.role}
+                        disabled={userUpdateMutation.isPending}
+                        onChange={(e) =>
+                          userUpdateMutation.mutate({
+                            targetId: member.id,
+                            patch: { role: e.target.value },
+                          })
+                        }
+                        className="bg-surface border border-trackGrey rounded-full px-3 py-1 text-xs font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-indigoPrimary/30"
+                      >
+                        <option value="admin">admin</option>
+                        <option value="manager">manager</option>
+                        <option value="agent">agent (Sales Staff)</option>
+                      </select>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={userUpdateMutation.isPending}
+                        onClick={() =>
+                          userUpdateMutation.mutate({
+                            targetId: member.id,
+                            patch: { is_active: !member.is_active },
+                          })
+                        }
+                      >
+                        {member.is_active ? 'Deactivate' : 'Activate'}
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <Badge tone="indigo">{member.role}</Badge>
+                      <Badge tone={member.is_active ? 'green' : 'neutral'}>
+                        {member.is_active ? 'Active' : 'Inactive'}
+                      </Badge>
+                    </>
+                  )}
                 </div>
               </div>
             ))}

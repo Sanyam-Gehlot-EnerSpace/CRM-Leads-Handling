@@ -9,9 +9,12 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MotionConfig } from 'framer-motion';
 import { AuthProvider, useAuth } from './api/authContext.jsx';
+import { ThemeProvider } from './styles/themeContext.jsx';
+import { PERMISSIONS, can } from './config/permissions.js';
 import { ToastProvider, Skeleton } from './components/ui/index.js';
 import { AppShell } from './components/layout/AppShell.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
+import { ForbiddenPage } from './pages/ForbiddenPage.jsx';
 
 const DashboardPage = lazy(() =>
   import('./pages/DashboardPage.jsx').then((m) => ({ default: m.DashboardPage }))
@@ -31,6 +34,26 @@ const AnalyticsPage = lazy(() =>
 const SettingsPage = lazy(() =>
   import('./pages/SettingsPage.jsx').then((m) => ({ default: m.SettingsPage }))
 );
+const AuditLogsPage = lazy(() =>
+  import('./pages/AuditLogsPage.jsx').then((m) => ({ default: m.AuditLogsPage }))
+);
+const NotificationsPage = lazy(() =>
+  import('./pages/NotificationsPage.jsx').then((m) => ({ default: m.NotificationsPage }))
+);
+
+/**
+ * Route guard restricting page access to users holding the required permission.
+ * What: Checks `can(user, permission)` and shows ForbiddenPage (403) when denied.
+ * Why: Prevents Sales Staff or Managers from accessing restricted workspace routes directly by URL.
+ * Returns: Children JSX or `<ForbiddenPage />`.
+ */
+function PermissionGuard({ permission, message, children }) {
+  const { user } = useAuth();
+  if (!can(user, permission)) {
+    return <ForbiddenPage message={message} />;
+  }
+  return children;
+}
 
 /**
  * Lightweight route transition fallback shown while lazy page chunks load.
@@ -115,9 +138,10 @@ function PublicOnlyRoute({ children }) {
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <MotionConfig reducedMotion="user">
-        <ToastProvider>
-          <AuthProvider>
+      <ThemeProvider>
+        <MotionConfig reducedMotion="user">
+          <ToastProvider>
+            <AuthProvider>
             <BrowserRouter>
               <Routes>
                 <Route
@@ -154,17 +178,27 @@ export default function App() {
                   <Route
                     path="/sources"
                     element={
-                      <Suspense fallback={<PageLoader />}>
-                        <SourcesPage />
-                      </Suspense>
+                      <PermissionGuard
+                        permission={PERMISSIONS.SOURCES_READ}
+                        message="Only Admins and Managers can view and configure lead sources."
+                      >
+                        <Suspense fallback={<PageLoader />}>
+                          <SourcesPage />
+                        </Suspense>
+                      </PermissionGuard>
                     }
                   />
                   <Route
                     path="/import"
                     element={
-                      <Suspense fallback={<PageLoader />}>
-                        <ImportPage />
-                      </Suspense>
+                      <PermissionGuard
+                        permission={PERMISSIONS.IMPORT_RUN}
+                        message="Only Admins and Managers can run bulk CSV or JSON imports."
+                      >
+                        <Suspense fallback={<PageLoader />}>
+                          <ImportPage />
+                        </Suspense>
+                      </PermissionGuard>
                     }
                   />
                   <Route
@@ -172,6 +206,27 @@ export default function App() {
                     element={
                       <Suspense fallback={<PageLoader />}>
                         <AnalyticsPage />
+                      </Suspense>
+                    }
+                  />
+                  <Route
+                    path="/audit"
+                    element={
+                      <PermissionGuard
+                        permission={PERMISSIONS.AUDIT_READ}
+                        message="Only Admins can view workspace audit logs."
+                      >
+                        <Suspense fallback={<PageLoader />}>
+                          <AuditLogsPage />
+                        </Suspense>
+                      </PermissionGuard>
+                    }
+                  />
+                  <Route
+                    path="/notifications"
+                    element={
+                      <Suspense fallback={<PageLoader />}>
+                        <NotificationsPage />
                       </Suspense>
                     }
                   />
@@ -190,6 +245,7 @@ export default function App() {
           </AuthProvider>
         </ToastProvider>
       </MotionConfig>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }
