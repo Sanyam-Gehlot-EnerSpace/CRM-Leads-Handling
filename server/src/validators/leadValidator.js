@@ -62,8 +62,10 @@ export const listLeadsQuerySchema = z
       .optional(),
     from: optionalCalendarDate,
     to: optionalCalendarDate,
+    temperature: z.enum(['hot', 'warm', 'cold']).optional(),
+    tag: z.string().trim().max(64).optional(),
     sort: z
-      .enum(['newest', 'oldest', 'name_asc', 'name_desc', 'updated'])
+      .enum(['newest', 'oldest', 'name_asc', 'name_desc', 'updated', 'score_desc', 'sla_due'])
       .optional()
       .default('newest'),
   })
@@ -154,6 +156,17 @@ export const updateSettingsSchema = z
       .length(2, 'Use a 2-letter ISO country code like US or IN')
       .regex(/^[A-Za-z]{2}$/, 'Country code must contain 2 letters')
       .transform((v) => v.toUpperCase())
+      .optional(),
+    scoring_weights: z
+      .object({
+        source: z.coerce.number().min(0).max(100),
+        completeness: z.coerce.number().min(0).max(100),
+        campaign: z.coerce.number().min(0).max(100),
+        speed: z.coerce.number().min(0).max(100),
+        engagement: z.coerce.number().min(0).max(100),
+        repeat: z.coerce.number().min(0).max(100),
+      })
+      .strict()
       .optional(),
   })
   .strict();

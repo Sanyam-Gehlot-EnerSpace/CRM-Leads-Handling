@@ -80,6 +80,7 @@ export function SourcesPage() {
   const [name, setName] = useState('');
   const [type, setType] = useState('form');
   const [defaultAssigneeId, setDefaultAssigneeId] = useState('');
+  const [slaMinutes, setSlaMinutes] = useState(15);
   const [revealedKey, setRevealedKey] = useState(null);
   const [snippetSourceId, setSnippetSourceId] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
@@ -113,6 +114,7 @@ export function SourcesPage() {
       setName('');
       setType('form');
       setDefaultAssigneeId('');
+      setSlaMinutes(15);
       setShowCreate(false);
       addToast({ title: `Created source "${res.source.name}"`, tone: 'success' });
     },
@@ -178,6 +180,7 @@ export function SourcesPage() {
       name: name.trim(),
       type,
       default_assignee_id: defaultAssigneeId || null,
+      sla_minutes: Math.max(1, Math.min(10080, Number(slaMinutes) || 15)),
     });
   };
 
@@ -249,7 +252,7 @@ export function SourcesPage() {
         <Card className="p-5">
           <form onSubmit={handleCreateSubmit} className="space-y-4">
             <h3 className="text-sm font-extrabold text-ink">Create Lead Source</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <Input
                 id="source-name"
                 label="Channel Name"
@@ -285,6 +288,16 @@ export function SourcesPage() {
                   </option>
                 ))}
               </Select>
+
+              <Input
+                id="source-sla"
+                label="First-Response SLA (min)"
+                type="number"
+                min={1}
+                max={10080}
+                value={slaMinutes}
+                onChange={(e) => setSlaMinutes(e.target.value)}
+              />
             </div>
 
             <div className="flex justify-end gap-2">
@@ -346,7 +359,7 @@ export function SourcesPage() {
                   Prefix: <code className="font-mono font-bold text-ink">{src.api_key_prefix}•••</code>
                 </span>
                 <span className="text-[11px] font-semibold text-muted">
-                  Owner: {src.default_assignee_name || 'Round-robin'}
+                  SLA: {src.sla_minutes ?? 15}m · Owner: {src.default_assignee_name || 'Round-robin'}
                 </span>
               </div>
 

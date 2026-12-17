@@ -184,7 +184,9 @@ export async function fetchSourceDistribution(assignedTo = null) {
  */
 export async function fetchRecentLeads(limit = 12, assignedTo = null) {
   const params = assignedTo ? [assignedTo, limit] : [limit];
-  const whereClause = assignedTo ? 'WHERE l.assigned_to = $1' : '';
+  const whereClause = assignedTo
+    ? 'WHERE l.is_archived = false AND l.assigned_to = $1'
+    : 'WHERE l.is_archived = false';
   const limitParam = assignedTo ? '$2' : '$1';
 
   const res = await query(
@@ -194,6 +196,12 @@ export async function fetchRecentLeads(limit = 12, assignedTo = null) {
             l.phone_e164,
             l.message,
             l.status,
+            l.score,
+            l.temperature,
+            l.score_breakdown,
+            l.sla_due_at,
+            l.first_contacted_at,
+            l.sla_breached,
             l.campaign,
             l.submitted_at,
             l.created_at,

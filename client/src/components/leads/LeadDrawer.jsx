@@ -26,12 +26,14 @@ import {
   Button,
   Card,
   Drawer,
+  ScoreBadge,
   Select,
   Skeleton,
   StatusBadge,
   Textarea,
   useToast,
 } from '../ui/index.js';
+import { triggerConfetti } from '../ui/CelebrationEffects.jsx';
 import { STATUS_META } from '../../styles/tokens.js';
 
 const STATUS_KEYS = Object.keys(STATUS_META);
@@ -104,9 +106,12 @@ export const LeadDrawer = memo(function LeadDrawer({
         method: 'PATCH',
         body: JSON.stringify(patch),
       }),
-    onSuccess: () => {
+    onSuccess: (_res, patch) => {
       queryClient.invalidateQueries({ queryKey: ['leads'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      if (patch?.status === 'converted') {
+        triggerConfetti();
+      }
       addToast({ title: 'Lead updated', tone: 'success' });
     },
     onError: (err) => {
@@ -198,8 +203,13 @@ export const LeadDrawer = memo(function LeadDrawer({
                 <Avatar name={lead.full_name} size="md" />
                 <div className="min-w-0">
                   <p className="text-sm font-extrabold text-ink truncate">{lead.full_name}</p>
-                  <div className="mt-1 flex items-center gap-2">
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
                     <StatusBadge status={lead.status} />
+                    <ScoreBadge
+                      score={lead.score ?? 0}
+                      temperature={lead.temperature || 'cold'}
+                      breakdown={lead.score_breakdown}
+                    />
                     {Number(lead.merged_count) > 0 && (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-lavender/35 text-indigoPrimary text-[11px] font-bold">
                         <GitMerge className="w-3 h-3" aria-hidden="true" />

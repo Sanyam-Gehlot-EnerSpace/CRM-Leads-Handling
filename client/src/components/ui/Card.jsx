@@ -1,29 +1,38 @@
 /**
  * FILE: client/src/components/ui/Card.jsx
- * PURPOSE (plain English): Provides the soft, rounded white card container used for every KPI box, chart, and lead card across the platform.
- * TECHNICAL NOTES: Supports `hover` lift micro-interaction and `highlight` ring for newly arrived SSE leads.
+ * PURPOSE (plain English): Provides the soft, rounded white card container used across the entire platform, powered by `Surface3D` for tactile depth and optional 3D tilt/glare.
+ * TECHNICAL NOTES: Thin wrapper around `Surface3D` so all existing `<Card>` usages inherit the 3D depth system automatically.
  */
 
-import clsx from 'clsx';
+import { Surface3D } from './Surface3D.jsx';
 
 /**
- * Rounded white/translucent dashboard card container.
- * What: Wraps child content in rounded-card (`22px`) soft-shadow card styling.
- * Why: Enforces consistent padding, elevation, and translucent surface language everywhere.
- * Returns: Styled `div` element.
+ * Rounded dashboard card container built on `Surface3D`.
+ * What: Renders elevated card with optional `tilt`, `hover`, `highlight`, and `hot` border.
+ * Why: Centralizes card depth tokens and 3D interactions across the entire UI.
+ * Returns: `Surface3D` JSX element.
  */
-export function Card({ children, className = '', hover = false, highlight = false, ...props }) {
+export function Card({
+  children,
+  className = '',
+  hover = false,
+  highlight = false,
+  tilt = false,
+  hot = false,
+  elevation = 2,
+  ...props
+}) {
   return (
-    <div
-      className={clsx(
-        'bg-white/95 rounded-card shadow-card border border-white/80 p-5 transition-all duration-200',
-        hover && 'hover:-translate-y-0.5 hover:shadow-soft motion-reduce:hover:translate-y-0',
-        highlight && 'ring-2 ring-accentGreen ring-offset-2 ring-offset-surface',
-        className
-      )}
+    <Surface3D
+      elevation={elevation}
+      tilt={tilt}
+      hover={hover}
+      highlight={highlight}
+      hot={hot}
+      className={className}
       {...props}
     >
       {children}
-    </div>
+    </Surface3D>
   );
 }

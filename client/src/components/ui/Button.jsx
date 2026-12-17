@@ -8,11 +8,11 @@ import clsx from 'clsx';
 
 const VARIANTS = {
   primary:
-    'bg-indigoPrimary text-white hover:bg-[#2F3388] shadow-sm focus-visible:ring-indigoPrimary',
+    'bg-gradient-to-b from-[#494EB8] to-indigoPrimary text-white hover:brightness-105 shadow-depth-2 active:translate-y-[1px] focus-visible:ring-indigoPrimary',
   secondary:
-    'bg-white text-ink border border-trackGrey hover:bg-surface focus-visible:ring-indigoPrimary',
+    'bg-white text-ink border border-trackGrey shadow-depth-1 hover:bg-surface active:translate-y-[1px] focus-visible:ring-indigoPrimary',
   ghost: 'bg-transparent text-muted hover:text-ink hover:bg-white/70 focus-visible:ring-indigoPrimary',
-  danger: 'bg-rose-600 text-white hover:bg-rose-700 focus-visible:ring-rose-500',
+  danger: 'bg-rose-600 text-white shadow-depth-1 hover:bg-rose-700 active:translate-y-[1px] focus-visible:ring-rose-500',
 };
 
 const SIZES = {

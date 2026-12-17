@@ -18,7 +18,7 @@ import {
 import { format, isValid } from 'date-fns';
 import { Clock, GripVertical } from 'lucide-react';
 import clsx from 'clsx';
-import { Avatar, Card, Skeleton } from '../ui/index.js';
+import { Avatar, Card, ScoreBadge, Skeleton } from '../ui/index.js';
 import { STATUS_META } from '../../styles/tokens.js';
 
 const PIPELINE_STAGES = ['new', 'contacted', 'qualified', 'converted', 'lost'];
@@ -45,6 +45,8 @@ function KanbanCardContent({ lead, highlighted = false, dragging = false }) {
   return (
     <Card
       hover={!dragging}
+      tilt={!dragging}
+      hot={lead.temperature === 'hot'}
       highlight={highlighted}
       className={clsx(
         'p-3.5 space-y-2.5 select-none',
@@ -59,7 +61,15 @@ function KanbanCardContent({ lead, highlighted = false, dragging = false }) {
             <p className="text-[11px] text-muted truncate">{lead.source_name || 'Direct'}</p>
           </div>
         </div>
-        <GripVertical className="w-3.5 h-3.5 text-muted/60 shrink-0 mt-0.5" aria-hidden="true" />
+        <div className="flex items-center gap-1 shrink-0">
+          <ScoreBadge
+            compact
+            score={lead.score ?? 0}
+            temperature={lead.temperature || 'cold'}
+            breakdown={lead.score_breakdown}
+          />
+          <GripVertical className="w-3.5 h-3.5 text-muted/60 mt-0.5" aria-hidden="true" />
+        </div>
       </div>
 
       {lead.message && (

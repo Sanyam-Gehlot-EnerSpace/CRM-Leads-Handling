@@ -9,7 +9,9 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '../../api/client.js';
 import { useLeadStream } from '../../hooks/useLeadStream.js';
+import { useTheme } from '../../styles/themeContext.jsx';
 import { useToast } from '../ui/index.js';
+import { playSubtleChime } from '../ui/CelebrationEffects.jsx';
 import { FloatingSidebar } from './FloatingSidebar.jsx';
 import { TopBar } from './TopBar.jsx';
 
@@ -42,6 +44,7 @@ function getPageTitle(pathname, search) {
 export function AppShell() {
   const location = useLocation();
   const { addToast } = useToast();
+  const { theme } = useTheme();
 
   const { data: settingsData } = useQuery({
     queryKey: ['settings'],
@@ -61,6 +64,7 @@ export function AppShell() {
       if (!lead) return;
 
       if (eventName === 'lead.created') {
+        playSubtleChime();
         addToast({
           title: `New lead: ${lead.full_name}`,
           description: `Captured via ${lead.source_name || lead.source_key || 'Webhook'}`,
@@ -86,8 +90,17 @@ export function AppShell() {
   const unreadCount = unreadData?.unreadCount ?? 0;
 
   return (
-    <div className="min-h-screen p-2 sm:p-4 lg:p-6 pb-20 lg:pb-6 flex justify-center">
-      <div className="w-full max-w-[1440px] glass-panel rounded-panel shadow-soft border border-white/70 p-4 sm:p-6 flex gap-5">
+    <div className="relative min-h-screen overflow-x-hidden p-2 sm:p-4 lg:p-6 pb-20 lg:pb-6 flex justify-center">
+      {theme !== 'high-contrast' && (
+        <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden z-0">
+          <div className="parallax-orb absolute -top-24 -left-24 w-96 h-96 rounded-full bg-indigoPrimary/15 blur-3xl" />
+          <div
+            className="parallax-orb absolute -bottom-24 -right-24 w-[420px] h-[420px] rounded-full bg-accentGreen/20 blur-3xl"
+            style={{ animationDelay: '-6s' }}
+          />
+        </div>
+      )}
+      <div className="relative z-10 w-full max-w-[1440px] glass-panel rounded-panel shadow-depth-4 border border-white/70 p-4 sm:p-6 flex gap-5">
         <FloatingSidebar unreadCount={unreadCount} onClearUnread={() => {}} />
 
         <div className="flex-1 min-w-0 flex flex-col">

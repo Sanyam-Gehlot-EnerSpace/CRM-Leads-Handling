@@ -6,6 +6,7 @@
 
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
+import { FEATURES } from '../config/features.js';
 import { getPermissionsForRole, hasPermission } from '../config/permissions.js';
 import { AppError } from '../utils/errors.js';
 import { findUserById } from '../repositories/userRepository.js';
@@ -56,6 +57,7 @@ export async function authenticate(req, _res, next) {
     req.user = {
       ...user,
       permissions: getPermissionsForRole(user.role),
+      features: FEATURES,
     };
     return next();
   } catch (err) {

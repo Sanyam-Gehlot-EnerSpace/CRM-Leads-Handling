@@ -14,7 +14,7 @@ import { query } from '../db/pool.js';
  */
 export async function findSourceByApiKeyHash(apiKeyHash) {
   const res = await query(
-    `SELECT id, key, name, type, api_key_prefix, field_mapping, default_assignee_id, is_active, created_at
+    `SELECT id, key, name, type, api_key_prefix, field_mapping, default_assignee_id, sla_minutes, is_active, created_at
      FROM sources
      WHERE api_key_hash = $1
      LIMIT 1`,
@@ -33,7 +33,7 @@ export async function findSourceById(id) {
   const res = await query(
     `SELECT s.id, s.key, s.name, s.type, s.api_key_prefix, s.field_mapping,
             s.default_assignee_id, u.name AS default_assignee_name,
-            s.is_active, s.created_at
+            s.sla_minutes, s.is_active, s.created_at
      FROM sources s
      LEFT JOIN users u ON u.id = s.default_assignee_id
      WHERE s.id = $1
@@ -51,7 +51,7 @@ export async function findSourceById(id) {
  */
 export async function findSourceByKey(key) {
   const res = await query(
-    `SELECT id, key, name, type, api_key_prefix, field_mapping, default_assignee_id, is_active, created_at
+    `SELECT id, key, name, type, api_key_prefix, field_mapping, default_assignee_id, sla_minutes, is_active, created_at
      FROM sources
      WHERE key = $1
      LIMIT 1`,
@@ -70,11 +70,11 @@ export async function listSources() {
   const res = await query(
     `SELECT s.id, s.key, s.name, s.type, s.api_key_prefix, s.field_mapping,
             s.default_assignee_id, u.name AS default_assignee_name,
-            s.is_active, s.created_at,
+            s.sla_minutes, s.is_active, s.created_at,
             COUNT(l.id)::int AS lead_count
      FROM sources s
      LEFT JOIN users u ON u.id = s.default_assignee_id
-     LEFT JOIN leads l ON l.source_id = s.id
+     LEFT JOIN leads l ON l.source_id = s.id AND l.is_archived = false
      GROUP BY s.id, u.name
      ORDER BY s.created_at ASC`
   );
@@ -95,12 +95,13 @@ export async function createSource({
   apiKeyPrefix,
   fieldMapping,
   defaultAssigneeId,
+  slaMinutes = 15,
   isActive,
 }) {
   const res = await query(
-    `INSERT INTO sources (key, name, type, api_key_hash, api_key_prefix, field_mapping, default_assignee_id, is_active)
-     VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8)
-     RETURNING id, key, name, type, api_key_prefix, field_mapping, default_assignee_id, is_active, created_at`,
+    `INSERT INTO sources (key, name, type, api_key_hash, api_key_prefix, field_mapping, default_assignee_id, sla_minutes, is_active)
+     VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9)
+     RETURNING id, key, name, type, api_key_prefix, field_mapping, default_assignee_id, sla_minutes, is_active, created_at`,
     [
       key,
       name,
@@ -109,6 +110,7 @@ export async function createSource({
       apiKeyPrefix,
       JSON.stringify(fieldMapping || {}),
       defaultAssigneeId || null,
+      slaMinutes,
       isActive,
     ]
   );
@@ -137,6 +139,10 @@ export async function updateSource(id, patch) {
   if (patch.default_assignee_id !== undefined) {
     sets.push(`default_assignee_id = $${idx++}`);
     params.push(patch.default_assignee_id);
+  }
+  if (patch.sla_minutes !== undefined) {
+    sets.push(`sla_minutes = $${idx++}`);
+    params.push(patch.sla_minutes);
   }
   if (patch.is_active !== undefined) {
     sets.push(`is_active = $${idx++}`);

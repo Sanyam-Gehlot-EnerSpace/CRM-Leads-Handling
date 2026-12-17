@@ -4,10 +4,16 @@
  * TECHNICAL NOTES: Highlights the active route with a filled `#3B3F9E` indigo circle. Also renders a responsive mobile bottom bar below `lg` breakpoint.
  */
 
+import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { motion } from 'framer-motion';
+
+const MotionSpan = motion.span;
 import {
   BarChart3,
   Bell,
+  ChevronLeft,
+  ChevronRight,
   KanbanSquare,
   LayoutGrid,
   Settings,
@@ -19,6 +25,7 @@ import {
 import clsx from 'clsx';
 import { useAuth } from '../../api/authContext.jsx';
 import { PERMISSIONS, can } from '../../config/permissions.js';
+import { SPRING_SNAPPY } from '../../styles/motion.js';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutGrid, match: (loc) => loc.pathname === '/' },
@@ -72,6 +79,7 @@ const NAV_ITEMS = [
 export function FloatingSidebar({ unreadCount = 0, onClearUnread }) {
   const location = useLocation();
   const { user } = useAuth();
+  const [expanded, setExpanded] = useState(false);
   const visibleItems = NAV_ITEMS.filter(
     (item) => !item.permission || can(user, item.permission)
   );
@@ -81,31 +89,59 @@ export function FloatingSidebar({ unreadCount = 0, onClearUnread }) {
       {/* Desktop Floating Pill Sidebar */}
       <aside
         aria-label="Primary Navigation"
-        className="hidden lg:flex flex-col items-center justify-between w-[68px] shrink-0 py-4 px-2 bg-white/90 rounded-[36px] shadow-pill border border-white/80 self-stretch"
+        className={clsx(
+          'hidden lg:flex flex-col justify-between shrink-0 py-4 px-2.5 bg-white/90 rounded-[36px] shadow-pill border border-white/80 self-stretch transition-all duration-200',
+          expanded ? 'w-[184px] items-stretch' : 'w-[68px] items-center'
+        )}
       >
-        <nav className="flex flex-col items-center gap-2.5">
-          {visibleItems.map((item) => {
-            const Icon = item.icon;
-            const active = item.match(location);
-            return (
-              <Link
-                key={item.to}
-                to={item.to}
-                title={item.label}
-                aria-label={item.label}
-                aria-current={active ? 'page' : undefined}
-                className={clsx(
-                  'w-11 h-11 rounded-full flex items-center justify-center transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary',
-                  active
-                    ? 'bg-indigoPrimary text-white shadow-md scale-105'
-                    : 'text-muted hover:text-indigoPrimary hover:bg-surface'
-                )}
-              >
-                <Icon className="w-[19px] h-[19px]" strokeWidth={2} />
-              </Link>
-            );
-          })}
-        </nav>
+        <div className="space-y-2">
+          <button
+            type="button"
+            onClick={() => setExpanded((prev) => !prev)}
+            aria-label={expanded ? 'Collapse sidebar' : 'Expand sidebar'}
+            title={expanded ? 'Collapse sidebar' : 'Expand sidebar'}
+            className="w-8 h-8 mx-auto rounded-full bg-surface hover:bg-trackGrey/70 flex items-center justify-center text-muted hover:text-indigoPrimary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary"
+          >
+            {expanded ? (
+              <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+            ) : (
+              <ChevronRight className="w-4 h-4" aria-hidden="true" />
+            )}
+          </button>
+
+          <nav className="flex flex-col gap-2">
+            {visibleItems.map((item) => {
+              const Icon = item.icon;
+              const active = item.match(location);
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  title={item.label}
+                  aria-label={item.label}
+                  aria-current={active ? 'page' : undefined}
+                  className={clsx(
+                    'relative h-11 rounded-full flex items-center gap-2.5 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary',
+                    expanded ? 'px-3.5 justify-start' : 'w-11 justify-center',
+                    active ? 'text-white' : 'text-muted hover:text-indigoPrimary hover:bg-surface'
+                  )}
+                >
+                  {active && (
+                    <MotionSpan
+                      layoutId="sidebar-active-pill"
+                      transition={SPRING_SNAPPY}
+                      className="absolute inset-0 rounded-full bg-indigoPrimary shadow-depth-3"
+                    />
+                  )}
+                  <Icon className="relative z-10 w-[19px] h-[19px] shrink-0" strokeWidth={2} />
+                  {expanded && (
+                    <span className="relative z-10 text-xs font-bold truncate">{item.label}</span>
+                  )}
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
 
         <div className="flex flex-col items-center gap-2.5 pt-4 border-t border-trackGrey/60">
           <Link

@@ -31,7 +31,8 @@ export async function findDuplicateLead(client, { emailNormalized, phoneE164, wi
   const res = await client.query(
     `SELECT *
      FROM leads
-     WHERE created_at >= NOW() - ($1 * INTERVAL '1 day')
+     WHERE is_archived = false
+       AND created_at >= NOW() - ($1 * INTERVAL '1 day')
        AND (${conditions.join(' OR ')})
      ORDER BY created_at DESC
      LIMIT 1
@@ -57,12 +58,12 @@ export async function insertLead(client, data) {
     `INSERT INTO leads (
        full_name, email, email_normalized, phone_raw, phone_e164,
        message, source_id, campaign, utm_source, utm_medium, utm_campaign,
-       utm_term, utm_content, status, assigned_to, raw_payload, submitted_at
+       utm_term, utm_content, status, assigned_to, raw_payload, submitted_at, sla_due_at
      )
      VALUES (
        $1, $2, $3, $4, $5,
        $6, $7, $8, $9, $10, $11,
-       $12, $13, 'new', $14, $15::jsonb, $16
+       $12, $13, 'new', $14, $15::jsonb, $16, $17
      )
      RETURNING *`,
     [
@@ -82,6 +83,7 @@ export async function insertLead(client, data) {
       data.assignedTo,
       JSON.stringify(data.rawPayload || {}),
       data.submittedAt,
+      data.slaDueAt || null,
     ]
   );
   return res.rows[0];
@@ -175,8 +177,16 @@ export async function findEnrichedLeadById(id, client = null) {
             s.name AS source_name,
             s.key AS source_key,
             s.type AS source_type,
+            COALESCE(s.sla_minutes, 15) AS source_sla_minutes,
             u.name AS assignee_name,
-            u.avatar_url AS assignee_avatar
+            u.avatar_url AS assignee_avatar,
+            COALESCE(
+              (SELECT json_agg(json_build_object('id', t.id, 'name', t.name, 'color', t.color) ORDER BY t.name)
+               FROM lead_tags lt
+               JOIN tags t ON t.id = lt.tag_id
+               WHERE lt.lead_id = l.id),
+              '[]'::json
+            ) AS tags
      FROM leads l
      LEFT JOIN sources s ON s.id = l.source_id
      LEFT JOIN users u ON u.id = l.assigned_to
@@ -194,7 +204,7 @@ export async function findEnrichedLeadById(id, client = null) {
  * Returns: `{ whereSql, params }`.
  */
 function buildLeadFilters(filters = {}) {
-  const conditions = [];
+  const conditions = ['l.is_archived = false'];
   const params = [];
   let idx = 1;
 
@@ -224,6 +234,25 @@ function buildLeadFilters(filters = {}) {
   if (filters.status) {
     conditions.push(`l.status = $${idx++}`);
     params.push(filters.status);
+  }
+
+  if (filters.temperature) {
+    conditions.push(`l.temperature = $${idx++}`);
+    params.push(filters.temperature);
+  }
+
+  if (filters.tag) {
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      filters.tag
+    );
+    if (isUuid) {
+      conditions.push(`EXISTS (SELECT 1 FROM lead_tags lt WHERE lt.lead_id = l.id AND lt.tag_id = $${idx++})`);
+    } else {
+      conditions.push(
+        `EXISTS (SELECT 1 FROM lead_tags lt JOIN tags t ON t.id = lt.tag_id WHERE lt.lead_id = l.id AND LOWER(t.name) = LOWER($${idx++}))`
+      );
+    }
+    params.push(filters.tag);
   }
 
   if (filters.assignee) {
@@ -265,6 +294,10 @@ function resolveLeadSort(sort) {
       return 'LOWER(l.full_name) DESC, l.created_at DESC';
     case 'updated':
       return 'l.updated_at DESC';
+    case 'score_desc':
+      return 'l.score DESC, l.created_at DESC';
+    case 'sla_due':
+      return 'l.sla_due_at ASC NULLS LAST, l.created_at DESC';
     case 'newest':
     default:
       return 'l.created_at DESC';
@@ -299,8 +332,16 @@ export async function listLeads(filters = {}) {
             s.name AS source_name,
             s.key AS source_key,
             s.type AS source_type,
+            COALESCE(s.sla_minutes, 15) AS source_sla_minutes,
             u.name AS assignee_name,
-            u.avatar_url AS assignee_avatar
+            u.avatar_url AS assignee_avatar,
+            COALESCE(
+              (SELECT json_agg(json_build_object('id', t.id, 'name', t.name, 'color', t.color) ORDER BY t.name)
+               FROM lead_tags lt
+               JOIN tags t ON t.id = lt.tag_id
+               WHERE lt.lead_id = l.id),
+              '[]'::json
+            ) AS tags
      FROM leads l
      LEFT JOIN sources s ON s.id = l.source_id
      LEFT JOIN users u ON u.id = l.assigned_to
@@ -397,6 +438,8 @@ export async function updateLeadFields(client, id, patch) {
     message: 'message',
     campaign: 'campaign',
     follow_up_at: 'follow_up_at',
+    first_contacted_at: 'first_contacted_at',
+    sla_breached: 'sla_breached',
   };
 
   for (const [key, col] of Object.entries(columnMap)) {

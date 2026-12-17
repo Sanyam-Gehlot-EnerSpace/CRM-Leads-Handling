@@ -17,6 +17,8 @@ const VIEW_OPTIONS = [
 
 const SORT_OPTIONS = [
   { value: 'newest', label: 'Newest first' },
+  { value: 'score_desc', label: 'Highest score' },
+  { value: 'sla_due', label: 'Urgent SLA' },
   { value: 'oldest', label: 'Oldest first' },
   { value: 'updated', label: 'Recently updated' },
   { value: 'name_asc', label: 'Name A–Z' },
@@ -53,6 +55,7 @@ export const Filters = memo(function Filters({
     search.trim() ||
       filters.source ||
       filters.status ||
+      filters.temperature ||
       filters.assignee ||
       filters.from ||
       filters.to ||
@@ -132,6 +135,18 @@ export const Filters = memo(function Filters({
               {STATUS_META[key].label}
             </option>
           ))}
+        </select>
+
+        <select
+          aria-label="Filter by temperature"
+          value={filters.temperature || ''}
+          onChange={(e) => onFilterChange('temperature', e.target.value)}
+          className={compactSelectClass}
+        >
+          <option value="">All Temperatures</option>
+          <option value="hot">Hot Leads (70+)</option>
+          <option value="warm">Warm Leads (40–69)</option>
+          <option value="cold">Cold Leads (&lt;40)</option>
         </select>
 
         {canAssign && (

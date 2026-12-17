@@ -71,6 +71,7 @@ export function LeadsPage() {
   const [filters, setFilters] = useState({
     source: '',
     status: urlStatus,
+    temperature: '',
     assignee: '',
     from: '',
     to: '',
@@ -91,6 +92,7 @@ export function LeadsPage() {
       q: debouncedSearch,
       source: effectiveFilters.source,
       status: effectiveFilters.status,
+      temperature: effectiveFilters.temperature,
       assignee: effectiveFilters.assignee,
       from: effectiveFilters.from,
       to: effectiveFilters.to,
@@ -224,6 +226,7 @@ export function LeadsPage() {
     setFilters({
       source: '',
       status: '',
+      temperature: '',
       assignee: '',
       from: '',
       to: '',

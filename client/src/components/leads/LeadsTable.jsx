@@ -18,7 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import clsx from 'clsx';
-import { Avatar, Button, Card, EmptyState, Skeleton, StatusBadge } from '../ui/index.js';
+import { Avatar, Button, Card, EmptyState, ScoreBadge, Skeleton, StatusBadge } from '../ui/index.js';
 import { STATUS_META } from '../../styles/tokens.js';
 
 const STATUS_KEYS = Object.keys(STATUS_META);
@@ -249,6 +249,9 @@ export const LeadsTable = memo(function LeadsTable({
                   Status
                 </th>
                 <th className="py-3 px-3 text-[11px] font-bold uppercase tracking-wider text-muted">
+                  Score
+                </th>
+                <th className="py-3 px-3 text-[11px] font-bold uppercase tracking-wider text-muted">
                   Assignee
                 </th>
                 <th className="py-3 pl-3 pr-5 text-right">
@@ -338,6 +341,14 @@ export const LeadsTable = memo(function LeadsTable({
 
                     <td className="py-3 px-3">
                       <StatusBadge status={lead.status} />
+                    </td>
+
+                    <td className="py-3 px-3">
+                      <ScoreBadge
+                        score={lead.score ?? 0}
+                        temperature={lead.temperature || 'cold'}
+                        breakdown={lead.score_breakdown}
+                      />
                     </td>
 
                     <td className="py-3 px-3">

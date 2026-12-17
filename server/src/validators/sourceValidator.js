@@ -20,6 +20,7 @@ export const createSourceSchema = z
     type: z.enum(SOURCE_TYPES),
     field_mapping: z.record(z.any()).optional().default({}),
     default_assignee_id: z.string().uuid().nullable().optional(),
+    sla_minutes: z.coerce.number().int().min(1).max(10080).optional().default(15),
     is_active: z.boolean().optional().default(true),
   })
   .strict();
@@ -29,6 +30,7 @@ export const updateSourceSchema = z
     name: z.string().trim().min(2).max(120).optional(),
     field_mapping: z.record(z.any()).optional(),
     default_assignee_id: z.string().uuid().nullable().optional(),
+    sla_minutes: z.coerce.number().int().min(1).max(10080).optional(),
     is_active: z.boolean().optional(),
   })
   .strict();

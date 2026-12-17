@@ -21,6 +21,7 @@ import {
   updateLeadFields,
 } from '../repositories/leadRepository.js';
 import { leadEventBus } from './leadProcessingService.js';
+import { recalculateLeadScore } from './scoringService.js';
 
 /**
  * Resolves effective query filters scoped to the caller's role permissions.
@@ -120,7 +121,19 @@ export async function updateLeadById(id, patch, actor) {
 
     const dbPatch = {};
 
-    if (patch.status !== undefined) dbPatch.status = patch.status;
+    if (patch.status !== undefined) {
+      dbPatch.status = patch.status;
+      if (
+        !existing.first_contacted_at &&
+        ['contacted', 'qualified', 'converted'].includes(patch.status)
+      ) {
+        const now = new Date();
+        dbPatch.first_contacted_at = now;
+        if (existing.sla_due_at && now.getTime() > new Date(existing.sla_due_at).getTime()) {
+          dbPatch.sla_breached = true;
+        }
+      }
+    }
     if (patch.assigned_to !== undefined) dbPatch.assigned_to = patch.assigned_to;
     if (patch.message !== undefined) dbPatch.message = patch.message;
     if (patch.campaign !== undefined) dbPatch.campaign = patch.campaign;
@@ -190,6 +203,7 @@ export async function updateLeadById(id, patch, actor) {
       });
     }
 
+    await recalculateLeadScore(id, client);
     const refreshed = await findEnrichedLeadById(id, client);
     return { previousAssignee: existing.assigned_to, updatedLead: refreshed };
   });
@@ -297,12 +311,21 @@ export async function addNoteToLead(leadId, body, actor) {
     assertLeadAccess(existing, actor);
 
     const note = await insertLeadNote(client, { leadId, authorId, body });
+    if (!existing.first_contacted_at) {
+      const now = new Date();
+      await updateLeadFields(client, leadId, {
+        first_contacted_at: now,
+        sla_breached:
+          existing.sla_due_at && now.getTime() > new Date(existing.sla_due_at).getTime(),
+      });
+    }
     await insertLeadActivity(client, {
       leadId,
       type: 'note_added',
       meta: { note_id: note.id, preview: body.slice(0, 80) },
       actorId: authorId,
     });
+    await recalculateLeadScore(leadId, client);
     return note;
   });
 }

@@ -173,7 +173,7 @@ export const KpiCard = memo(function KpiCard({
   const reducedMotion = prefersReducedMotion();
 
   return (
-    <Card hover className="flex flex-col justify-between gap-3 min-h-[144px]">
+    <Card hover tilt elevation={2} className="flex flex-col justify-between gap-3 min-h-[144px]">
       <div className="flex items-start justify-between gap-2">
         <span className="text-xs font-semibold text-muted tracking-wide">{title}</span>
         {subtitle && (

@@ -11,7 +11,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Sparkles, ArrowRight } from 'lucide-react';
 import { useAuth } from '../api/authContext.jsx';
 import { loginFormSchema } from '../validators/schemas.js';
-import { Button, Card, Input } from '../components/ui/index.js';
+import { Button, Card, HeroOrb3D, Input } from '../components/ui/index.js';
 
 /**
  * Login page component.
@@ -54,7 +54,10 @@ export function LoginPage() {
   return (
     <main className="min-h-screen flex items-center justify-center p-4 sm:p-6">
       <div className="glass-panel rounded-panel shadow-soft border border-white/80 p-3 sm:p-4 max-w-md w-full">
-        <Card className="p-7 sm:p-8">
+        <Card className="p-7 sm:p-8" elevation={3}>
+          <div className="mb-4">
+            <HeroOrb3D size="sm" />
+          </div>
           <div className="flex items-center gap-3 mb-6">
             <div className="w-11 h-11 rounded-2xl bg-indigoPrimary text-white flex items-center justify-center shadow-sm">
               <Sparkles className="w-5 h-5" />

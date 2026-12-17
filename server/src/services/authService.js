@@ -7,6 +7,7 @@
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
+import { FEATURES } from '../config/features.js';
 import { getPermissionsForRole } from '../config/permissions.js';
 import { AppError } from '../utils/errors.js';
 import {
@@ -56,6 +57,7 @@ export async function loginUser({ email, password }) {
     user: {
       ...safeUser,
       permissions: getPermissionsForRole(safeUser.role),
+      features: FEATURES,
     },
   };
 }

@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Avatar, Card, Drawer, Segmented, StatusBadge } from './index.js';
+import { Avatar, Card, Drawer, ScoreBadge, Segmented, StatusBadge, Surface3D } from './index.js';
 import { AuthProvider } from '../../api/authContext.jsx';
 import { ThemeProvider, useTheme } from '../../styles/themeContext.jsx';
 import { LoginPage } from '../../pages/LoginPage.jsx';
@@ -108,5 +108,36 @@ describe('Phase 6 — UI Kit & Login Shell', () => {
     fireEvent.click(screen.getByText('Toggle Font'));
     expect(screen.getByTestId('font-val')).toHaveTextContent('true');
     expect(document.documentElement.getAttribute('data-large-font')).toBe('true');
+  });
+
+  it('renders ScoreBadge tier and expands score breakdown popover on click', () => {
+    render(
+      <ScoreBadge
+        score={84}
+        temperature="hot"
+        breakdown={{
+          factors: [
+            { key: 'source', label: 'Source Quality', points: 25, maxPoints: 25, reason: 'Website form' },
+            { key: 'completeness', label: 'Contact Info', points: 20, maxPoints: 20, reason: 'Email + phone present' },
+          ],
+        }}
+      />
+    );
+    expect(screen.getByText('84')).toBeInTheDocument();
+    expect(screen.getByText(/Hot/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /score 84 out of 100/i }));
+    expect(screen.getByText('Why this score?')).toBeInTheDocument();
+    expect(screen.getByText('Source Quality')).toBeInTheDocument();
+  });
+
+  it('renders Surface3D with depth elevation class', () => {
+    render(
+      <Surface3D elevation={4} data-testid="depth-card">
+        <span>Elevated content</span>
+      </Surface3D>
+    );
+    const el = screen.getByTestId('depth-card');
+    expect(el.className).toContain('shadow-depth-4');
+    expect(el).toHaveTextContent('Elevated content');
   });
 });

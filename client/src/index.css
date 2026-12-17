@@ -136,3 +136,107 @@
   outline: 3px solid #ffe600 !important;
   outline-offset: 2px !important;
 }
+
+/* 3D Depth, Rim Light, Hot-Lead Animated Gradient Border, Parallax Orbs & Shimmer */
+.surface-3d {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 45%);
+}
+
+[data-theme='dark'] .surface-3d {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0) 45%);
+}
+
+[data-theme='high-contrast'] .surface-3d,
+[data-theme='high-contrast'] .hot-lead-ring::before {
+  background-image: none !important;
+  box-shadow: none !important;
+}
+
+.hot-lead-ring {
+  position: relative;
+  border-color: rgba(244, 63, 94, 0.45);
+  box-shadow: 0 10px 26px -8px rgba(244, 63, 94, 0.22);
+}
+
+@keyframes orbFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(18px, -16px, 0) scale(1.06);
+  }
+}
+
+.parallax-orb {
+  animation: orbFloat 16s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes heroSpin {
+  0% {
+    transform: rotateX(62deg) rotateZ(0deg);
+  }
+  100% {
+    transform: rotateX(62deg) rotateZ(360deg);
+  }
+}
+
+.hero-orb-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 2px solid rgba(59, 63, 158, 0.28);
+  animation: heroSpin 9s linear infinite;
+}
+
+.hero-orb-ring-2 {
+  inset: 6px;
+  border-color: rgba(143, 209, 138, 0.45);
+  animation-direction: reverse;
+  animation-duration: 12s;
+}
+
+@keyframes shimmerSlide {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.shimmer-skeleton {
+  background: linear-gradient(
+    90deg,
+    rgb(var(--track-rgb) / 0.75) 25%,
+    rgb(var(--card-rgb) / 0.85) 50%,
+    rgb(var(--track-rgb) / 0.75) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmerSlide 1.5s infinite linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .parallax-orb,
+  .hero-orb-ring,
+  .shimmer-skeleton {
+    animation: none !important;
+  }
+}
+
+/* Custom slim scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--muted-rgb) / 0.35);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--indigo-rgb) / 0.55);
+}

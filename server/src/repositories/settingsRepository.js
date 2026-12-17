@@ -16,7 +16,7 @@ export async function getWorkspaceSettings(client = null, { forUpdate = false } 
   const exec = client ? client.query.bind(client) : query;
   const lockClause = forUpdate && client ? 'FOR UPDATE' : '';
   const res = await exec(
-    `SELECT id, workspace_name, dedup_window_days, default_country, round_robin_index, updated_at
+    `SELECT id, workspace_name, dedup_window_days, default_country, round_robin_index, scoring_weights, updated_at
      FROM workspace_settings
      WHERE id = 1
      ${lockClause}`,
@@ -64,6 +64,10 @@ export async function updateWorkspaceSettings(patch) {
     sets.push(`default_country = $${idx++}`);
     params.push(patch.default_country.toUpperCase());
   }
+  if (patch.scoring_weights !== undefined) {
+    sets.push(`scoring_weights = $${idx++}::jsonb`);
+    params.push(JSON.stringify(patch.scoring_weights));
+  }
 
   if (sets.length === 0) {
     return getWorkspaceSettings();
@@ -73,7 +77,7 @@ export async function updateWorkspaceSettings(patch) {
     `UPDATE workspace_settings
      SET ${sets.join(', ')}
      WHERE id = 1
-     RETURNING id, workspace_name, dedup_window_days, default_country, round_robin_index, updated_at`,
+     RETURNING id, workspace_name, dedup_window_days, default_country, round_robin_index, scoring_weights, updated_at`,
     params
   );
   return res.rows[0];

@@ -23,6 +23,7 @@ import {
 } from '../repositories/leadRepository.js';
 import { getWorkspaceSettings, updateRoundRobinIndex } from '../repositories/settingsRepository.js';
 import { listAssignableAgents } from '../repositories/userRepository.js';
+import { recalculateLeadScore } from './scoringService.js';
 
 export const leadEventBus = new EventEmitter();
 
@@ -183,15 +184,19 @@ export async function processIncomingLead({ rawLead, source, actorId = null, imp
         actorId,
       });
 
+      await recalculateLeadScore(mergedLead.id, client);
       const enriched = await findEnrichedLeadById(mergedLead.id, client);
       return { action: 'merged', lead: enriched, matchedOn: duplicate.matchedOn };
     }
 
     const assignedTo = await assignLeadOwner(client, source, settings);
+    const slaMinutes = Number(source?.sla_minutes || 15);
+    const slaDueAt = new Date(Date.now() + slaMinutes * 60_000);
     const createdLead = await insertLead(client, {
       ...normalized,
       sourceId: source?.id || null,
       assignedTo,
+      slaDueAt,
     });
 
     await insertLeadActivity(client, {
@@ -206,6 +211,7 @@ export async function processIncomingLead({ rawLead, source, actorId = null, imp
       actorId,
     });
 
+    await recalculateLeadScore(createdLead.id, client);
     const enriched = await findEnrichedLeadById(createdLead.id, client);
     return { action: 'created', lead: enriched };
   });

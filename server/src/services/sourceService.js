@@ -57,6 +57,7 @@ export async function createNewSource(input) {
     apiKeyPrefix: keyPrefix,
     fieldMapping: input.field_mapping,
     defaultAssigneeId: input.default_assignee_id,
+    slaMinutes: input.sla_minutes ?? 15,
     isActive: input.is_active,
   });
 

@@ -1,6 +1,6 @@
 /**
  * FILE: client/src/config/permissions.js
- * PURPOSE (plain English): Mirrors the backend permission keys and provides a simple helper (`can`) to check whether the logged-in user is allowed to see a page or button.
+ * PURPOSE (plain English): Mirrors the backend permission keys and provides a simple helper (`can`) to check whether the logged-in user is allowed to see a page, action, or feature.
  * TECHNICAL NOTES: Matches `server/src/config/permissions.js`. Reads `user.permissions` from `/api/auth/me` with a role-map fallback for partial user objects.
  */
 
@@ -24,6 +24,19 @@ export const PERMISSIONS = Object.freeze({
   ANALYTICS_READ_ALL: 'analytics:read_all',
   ANALYTICS_READ_OWN: 'analytics:read_own',
   AUDIT_READ: 'audit:read',
+  AUDIT_EXPORT: 'audit:export',
+  TASKS_READ_ALL: 'tasks:read_all',
+  TASKS_MANAGE_OWN: 'tasks:manage_own',
+  TASKS_ASSIGN: 'tasks:assign',
+  TAGS_MANAGE: 'tags:manage',
+  VIEWS_SHARE: 'views:share',
+  DUPLICATES_REVIEW: 'duplicates:review',
+  TEMPLATES_READ: 'templates:read',
+  TEMPLATES_MANAGE: 'templates:manage',
+  GOALS_MANAGE: 'goals:manage',
+  REPORTS_RUN: 'reports:run',
+  WEBHOOKS_READ: 'webhooks:read',
+  WEBHOOKS_RETRY: 'webhooks:retry',
 });
 
 const ROLE_PERMISSIONS = Object.freeze({
@@ -42,6 +55,18 @@ const ROLE_PERMISSIONS = Object.freeze({
     PERMISSIONS.LEADS_ADD_NOTE,
     PERMISSIONS.LEADS_EXPORT,
     PERMISSIONS.ANALYTICS_READ_ALL,
+    PERMISSIONS.TASKS_READ_ALL,
+    PERMISSIONS.TASKS_MANAGE_OWN,
+    PERMISSIONS.TASKS_ASSIGN,
+    PERMISSIONS.TAGS_MANAGE,
+    PERMISSIONS.VIEWS_SHARE,
+    PERMISSIONS.DUPLICATES_REVIEW,
+    PERMISSIONS.TEMPLATES_READ,
+    PERMISSIONS.TEMPLATES_MANAGE,
+    PERMISSIONS.GOALS_MANAGE,
+    PERMISSIONS.REPORTS_RUN,
+    PERMISSIONS.WEBHOOKS_READ,
+    PERMISSIONS.WEBHOOKS_RETRY,
   ],
   agent: [
     PERMISSIONS.USERS_READ,
@@ -51,6 +76,9 @@ const ROLE_PERMISSIONS = Object.freeze({
     PERMISSIONS.LEADS_ADD_NOTE,
     PERMISSIONS.LEADS_EXPORT,
     PERMISSIONS.ANALYTICS_READ_OWN,
+    PERMISSIONS.TASKS_MANAGE_OWN,
+    PERMISSIONS.TEMPLATES_READ,
+    PERMISSIONS.REPORTS_RUN,
   ],
 });
 

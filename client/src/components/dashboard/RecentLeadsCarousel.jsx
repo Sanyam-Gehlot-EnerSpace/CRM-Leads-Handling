@@ -8,7 +8,7 @@ import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { format, isValid } from 'date-fns';
 import { ArrowUpRight, ChevronLeft, ChevronRight, Clock, Inbox } from 'lucide-react';
-import { Avatar, Card, EmptyState, Skeleton, StatusBadge } from '../ui/index.js';
+import { Avatar, Card, EmptyState, ScoreBadge, Skeleton, StatusBadge } from '../ui/index.js';
 
 /**
  * Formats an ISO timestamp into a concise human-readable date and time string.
@@ -139,6 +139,8 @@ export const RecentLeadsCarousel = memo(function RecentLeadsCarousel({
               >
                 <Card
                   hover
+                  tilt
+                  hot={lead.temperature === 'hot'}
                   highlight={isHighlighted}
                   className="h-full flex flex-col justify-between gap-3.5 p-4"
                 >
@@ -152,7 +154,15 @@ export const RecentLeadsCarousel = memo(function RecentLeadsCarousel({
                         </p>
                       </div>
                     </div>
-                    <StatusBadge status={lead.status} />
+                    <div className="flex flex-col items-end gap-1 shrink-0">
+                      <StatusBadge status={lead.status} />
+                      <ScoreBadge
+                        compact
+                        score={lead.score ?? 0}
+                        temperature={lead.temperature || 'cold'}
+                        breakdown={lead.score_breakdown}
+                      />
+                    </div>
                   </div>
 
                   <p className="text-xs text-ink/80 leading-relaxed line-clamp-2 min-h-[34px]">

@@ -17,10 +17,13 @@ import {
   Radio,
   Sparkles,
   Sun,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { apiFetch } from '../../api/client.js';
 import { useAuth } from '../../api/authContext.jsx';
 import { useTheme } from '../../styles/themeContext.jsx';
+import { isSoundEnabled, setSoundEnabled } from '../ui/CelebrationEffects.jsx';
 import { Avatar } from '../ui/index.js';
 
 const THEME_LABELS = {
@@ -47,6 +50,7 @@ export function TopBar({
   const queryClient = useQueryClient();
   const [menuOpen, setMenuOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
+  const [soundOn, setSoundOn] = useState(() => isSoundEnabled());
 
   const previewQuery = useQuery({
     queryKey: ['notifications', 'preview'],
@@ -69,7 +73,7 @@ export function TopBar({
   const recentNotifications = previewQuery.data?.notifications || [];
 
   return (
-    <header className="flex flex-wrap items-center justify-between gap-4 pb-5">
+    <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-4 pb-4 mb-2 backdrop-blur-md">
       <div className="flex items-center gap-4">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-2xl bg-indigoPrimary text-white flex items-center justify-center shadow-sm">
@@ -86,6 +90,20 @@ export function TopBar({
       </div>
 
       <div className="flex items-center gap-2.5 sm:gap-3">
+        <button
+          type="button"
+          onClick={() => setSoundOn((prev) => setSoundEnabled(!prev))}
+          title={soundOn ? 'Mute alert sounds' : 'Enable subtle alert chime'}
+          aria-label={soundOn ? 'Mute alert sounds' : 'Enable subtle alert chime'}
+          className="hidden sm:inline-flex w-9 h-9 rounded-full bg-white/85 border border-white items-center justify-center text-muted hover:text-indigoPrimary hover:bg-white shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary"
+        >
+          {soundOn ? (
+            <Volume2 className="w-4 h-4 text-indigoPrimary" aria-hidden="true" />
+          ) : (
+            <VolumeX className="w-4 h-4" aria-hidden="true" />
+          )}
+        </button>
+
         <button
           type="button"
           onClick={cycleTheme}

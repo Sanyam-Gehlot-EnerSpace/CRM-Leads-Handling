@@ -6,11 +6,12 @@
 
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Contrast, LogOut, Moon, Palette, Save, Shield, Sliders, Sun, Type, Users } from 'lucide-react';
+import { Contrast, Flame, LogOut, Moon, Palette, RefreshCw, Save, Shield, Sliders, Sun, Type, Users } from 'lucide-react';
 import { apiFetch } from '../api/client.js';
 import { useAuth } from '../api/authContext.jsx';
 import { useTheme } from '../styles/themeContext.jsx';
 import { PERMISSIONS, can } from '../config/permissions.js';
+import { isFeatureEnabled, DEFAULT_FEATURES } from '../config/features.js';
 import { settingsFormSchema } from '../validators/schemas.js';
 import { Avatar, Badge, Button, Card, Input, Skeleton, useToast } from '../components/ui/index.js';
 
@@ -31,6 +32,15 @@ export function SettingsPage() {
   const [workspaceName, setWorkspaceName] = useState('');
   const [dedupWindowDays, setDedupWindowDays] = useState(30);
   const [defaultCountry, setDefaultCountry] = useState('US');
+  const [scoringWeights, setScoringWeights] = useState({
+    source: 25,
+    completeness: 20,
+    campaign: 10,
+    speed: 20,
+    engagement: 15,
+    repeat: 10,
+  });
+  const [weightsDirty, setWeightsDirty] = useState(false);
   const [formError, setFormError] = useState('');
 
   const settingsQuery = useQuery({
@@ -50,6 +60,17 @@ export function SettingsPage() {
     setWorkspaceName(s.workspace_name || '');
     setDedupWindowDays(Number(s.dedup_window_days) || 30);
     setDefaultCountry((s.default_country || 'US').trim().toUpperCase());
+    if (s.scoring_weights) {
+      setScoringWeights({
+        source: Number(s.scoring_weights.source ?? 25),
+        completeness: Number(s.scoring_weights.completeness ?? 20),
+        campaign: Number(s.scoring_weights.campaign ?? 10),
+        speed: Number(s.scoring_weights.speed ?? 20),
+        engagement: Number(s.scoring_weights.engagement ?? 15),
+        repeat: Number(s.scoring_weights.repeat ?? 10),
+      });
+      setWeightsDirty(false);
+    }
   }, [settingsQuery.data]);
 
   const saveMutation = useMutation({
@@ -59,6 +80,7 @@ export function SettingsPage() {
         body: JSON.stringify(payload),
       }),
     onSuccess: () => {
+      setWeightsDirty(false);
       queryClient.invalidateQueries({ queryKey: ['settings'] });
       addToast({ title: 'Workspace settings saved', tone: 'success' });
     },
@@ -68,6 +90,21 @@ export function SettingsPage() {
         description: err.message || 'Check your inputs and permissions',
         tone: 'error',
       });
+    },
+  });
+
+  const recalculateMutation = useMutation({
+    mutationFn: () => apiFetch('/settings/recalculate-scores', { method: 'POST' }),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['leads'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      addToast({
+        title: `Recalculated scores for ${res.updatedCount ?? 0} leads`,
+        tone: 'success',
+      });
+    },
+    onError: (err) => {
+      addToast({ title: 'Recalculation failed', description: err.message, tone: 'error' });
     },
   });
 
@@ -105,7 +142,13 @@ export function SettingsPage() {
       return;
     }
 
-    saveMutation.mutate(parsed.data);
+    const payload = { ...parsed.data };
+    if (weightsDirty) {
+      payload.scoring_weights = Object.fromEntries(
+        Object.entries(scoringWeights).map(([k, v]) => [k, Math.max(0, Math.min(100, Number(v) || 0))])
+      );
+    }
+    saveMutation.mutate(payload);
   };
 
   const team = usersQuery.data?.users || [];
@@ -197,6 +240,59 @@ export function SettingsPage() {
                 </p>
               )}
 
+              {isFeatureEnabled(user, 'LEAD_SCORING') && (
+                <div className="pt-3 border-t border-trackGrey/60 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <Flame className="w-4 h-4 text-orange-500" aria-hidden="true" />
+                      <span className="text-xs font-extrabold text-ink uppercase tracking-wider">
+                        Lead Scoring Weights (Normalized to 100)
+                      </span>
+                    </div>
+                    {canEdit && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={recalculateMutation.isPending}
+                        onClick={() => recalculateMutation.mutate()}
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                        {recalculateMutation.isPending ? 'Scoring...' : 'Recalculate All'}
+                      </Button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    {[
+                      ['source', 'Channel Quality'],
+                      ['completeness', 'Contact Info'],
+                      ['campaign', 'UTM Tracking'],
+                      ['speed', 'Response Speed'],
+                      ['engagement', 'Stage & Notes'],
+                      ['repeat', 'Repeat Intent'],
+                    ].map(([key, label]) => (
+                      <Input
+                        key={key}
+                        id={`weight-${key}`}
+                        label={label}
+                        type="number"
+                        min={0}
+                        max={100}
+                        disabled={!canEdit}
+                        value={scoringWeights[key]}
+                        onChange={(e) => {
+                          setScoringWeights((prev) => ({
+                            ...prev,
+                            [key]: Number(e.target.value),
+                          }));
+                          setWeightsDirty(true);
+                        }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {canEdit && (
                 <div className="flex justify-end">
                   <Button type="submit" disabled={saveMutation.isPending}>
@@ -264,6 +360,26 @@ export function SettingsPage() {
                 </div>
                 <p className="text-xs text-muted">{opt.desc}</p>
               </button>
+            );
+          })}
+        </div>
+      </Card>
+
+      {/* Feature Modules Status */}
+      <Card className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-extrabold text-ink uppercase tracking-wider">
+            Enabled Workspace Modules
+          </h2>
+          <span className="text-xs text-muted">Controlled via feature flags</span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {Object.keys(DEFAULT_FEATURES).map((flag) => {
+            const on = isFeatureEnabled(user, flag);
+            return (
+              <Badge key={flag} tone={on ? 'indigo' : 'neutral'}>
+                {flag.replace(/_/g, ' ')}: {on ? 'ON' : 'OFF'}
+              </Badge>
             );
           })}
         </div>
