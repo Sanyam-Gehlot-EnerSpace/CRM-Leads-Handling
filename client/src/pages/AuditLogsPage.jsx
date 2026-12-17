@@ -7,9 +7,12 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { format, isValid } from 'date-fns';
-import { ChevronLeft, ChevronRight, ShieldCheck } from 'lucide-react';
-import { apiFetch } from '../api/client.js';
-import { Badge, Button, Card, EmptyState, Skeleton } from '../components/ui/index.js';
+import { ChevronLeft, ChevronRight, Download, ShieldCheck } from 'lucide-react';
+import { apiFetch, downloadAuthorizedGetCsv } from '../api/client.js';
+import { useAuth } from '../api/authContext.jsx';
+import { PERMISSIONS, can } from '../config/permissions.js';
+import { validateFilterDateRange } from '../validators/schemas.js';
+import { Badge, Button, Card, EmptyState, Skeleton, useToast } from '../components/ui/index.js';
 
 const ACTIVITY_TYPES = [
   { value: '', label: 'All Events' },
@@ -18,6 +21,10 @@ const ACTIVITY_TYPES = [
   { value: 'status_changed', label: 'Status Changed' },
   { value: 'assigned', label: 'Assigned' },
   { value: 'note_added', label: 'Note Added' },
+  { value: 'task_created', label: 'Task Scheduled' },
+  { value: 'task_completed', label: 'Task Completed' },
+  { value: 'tag_added', label: 'Tag Added' },
+  { value: 'outreach_sent', label: 'Outreach Sent' },
   { value: 'imported', label: 'Imported' },
 ];
 
@@ -40,48 +47,155 @@ function formatAuditDate(iso) {
  * Returns: Audit Logs page JSX.
  */
 export function AuditLogsPage() {
+  const { user } = useAuth({ optional: true }) || {};
+  const { addToast } = useToast();
+  const canExport = can(user, PERMISSIONS.AUDIT_EXPORT);
+
   const [page, setPage] = useState(1);
   const [type, setType] = useState('');
+  const [actorId, setActorId] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [exporting, setExporting] = useState(false);
 
-  const logsQuery = useQuery({
-    queryKey: ['audit-logs', page, type],
-    queryFn: () =>
-      apiFetch(`/audit-logs?page=${page}&limit=25${type ? `&type=${encodeURIComponent(type)}` : ''}`),
+  const dateError = validateFilterDateRange(from, to);
+
+  const buildFilterQs = (includePage = true) => {
+    const qs = new URLSearchParams();
+    if (includePage) {
+      qs.set('page', String(page));
+      qs.set('limit', '25');
+    }
+    if (type) qs.set('type', type);
+    if (actorId) qs.set('actorId', actorId);
+    if (from) qs.set('from', from);
+    if (to) qs.set('to', to);
+    return qs.toString();
+  };
+
+  const usersQuery = useQuery({
+    queryKey: ['users'],
+    queryFn: () => apiFetch('/users'),
+    staleTime: 60_000,
   });
 
+  const logsQuery = useQuery({
+    queryKey: ['audit-logs', page, type, actorId, from, to],
+    queryFn: () => apiFetch(`/audit-logs?${buildFilterQs(true)}`),
+    enabled: !dateError,
+  });
+
+  const handleExportCsv = async () => {
+    if (dateError) return;
+    setExporting(true);
+    try {
+      await downloadAuthorizedGetCsv(
+        `/audit-logs/export.csv?${buildFilterQs(false)}`,
+        `audit-logs-${new Date().toISOString().slice(0, 10)}.csv`
+      );
+      addToast({ title: 'Audit logs CSV downloaded', tone: 'success' });
+    } catch (err) {
+      addToast({ title: 'Export failed', description: err.message, tone: 'error' });
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const users = usersQuery.data?.users || [];
   const logs = logsQuery.data?.logs || [];
   const pagination = logsQuery.data?.pagination || { page: 1, totalPages: 1, total: 0 };
 
   return (
     <div className="space-y-4">
-      <Card className="p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-2xl bg-indigoPrimary/10 text-indigoPrimary flex items-center justify-center">
-            <ShieldCheck className="w-5 h-5" aria-hidden="true" />
+      <Card className="p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-2xl bg-indigoPrimary/10 text-indigoPrimary flex items-center justify-center">
+              <ShieldCheck className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <div>
+              <h2 className="text-sm font-extrabold text-ink">Workspace Audit Trail</h2>
+              <p className="text-xs text-muted">
+                {pagination.total.toLocaleString()} recorded security &amp; lead events
+              </p>
+            </div>
           </div>
-          <div>
-            <h2 className="text-sm font-extrabold text-ink">Workspace Audit Trail</h2>
-            <p className="text-xs text-muted">
-              {pagination.total.toLocaleString()} recorded security &amp; lead events
-            </p>
-          </div>
+
+          {canExport && (
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={Boolean(dateError) || exporting}
+              onClick={handleExportCsv}
+            >
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              {exporting ? 'Exporting...' : 'Export CSV'}
+            </Button>
+          )}
         </div>
 
-        <select
-          aria-label="Filter audit events by type"
-          value={type}
-          onChange={(e) => {
-            setType(e.target.value);
-            setPage(1);
-          }}
-          className="bg-surface border border-trackGrey rounded-full px-3.5 py-1.5 text-xs font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-indigoPrimary/30"
-        >
-          {ACTIVITY_TYPES.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-trackGrey/60">
+          <select
+            aria-label="Filter audit events by type"
+            value={type}
+            onChange={(e) => {
+              setType(e.target.value);
+              setPage(1);
+            }}
+            className="bg-surface border border-trackGrey rounded-full px-3.5 py-1.5 text-xs font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-indigoPrimary/30"
+          >
+            {ACTIVITY_TYPES.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filter audit events by user"
+            value={actorId}
+            onChange={(e) => {
+              setActorId(e.target.value);
+              setPage(1);
+            }}
+            className="bg-surface border border-trackGrey rounded-full px-3.5 py-1.5 text-xs font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-indigoPrimary/30"
+          >
+            <option value="">All Users</option>
+            {users.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name}
+              </option>
+            ))}
+          </select>
+
+          <input
+            type="date"
+            aria-label="Audit from date"
+            value={from}
+            onChange={(e) => {
+              setFrom(e.target.value);
+              setPage(1);
+            }}
+            className="bg-surface border border-trackGrey rounded-full px-3 py-1.5 text-xs font-semibold text-ink"
+          />
+          <span className="text-[11px] font-semibold text-muted">to</span>
+          <input
+            type="date"
+            aria-label="Audit to date"
+            value={to}
+            onChange={(e) => {
+              setTo(e.target.value);
+              setPage(1);
+            }}
+            className="bg-surface border border-trackGrey rounded-full px-3 py-1.5 text-xs font-semibold text-ink"
+          />
+        </div>
+
+        {dateError && (
+          <p role="alert" className="text-xs font-semibold text-rose-600">
+            {dateError}
+          </p>
+        )}
       </Card>
 
       <Card className="p-0 overflow-hidden">

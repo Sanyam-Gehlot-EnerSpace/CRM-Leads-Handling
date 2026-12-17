@@ -133,3 +133,28 @@ export async function downloadReportFile(path, config, filename) {
   link.remove();
   URL.revokeObjectURL(objectUrl);
 }
+
+/**
+ * Downloads an authenticated CSV file from any GET endpoint (e.g. `/audit-logs/export.csv`).
+ * What: Fetches with Bearer token and initiates browser download with suggested filename.
+ * Why: Supports filtered Audit Logs compliance exports without exposing tokens in URL query strings.
+ * Returns: Promise resolving after download begins.
+ */
+export async function downloadAuthorizedGetCsv(path, filename) {
+  const token = getStoredToken();
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!response.ok) {
+    throw new Error('Failed to export CSV');
+  }
+  const blob = await response.blob();
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(objectUrl);
+}

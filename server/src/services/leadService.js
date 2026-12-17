@@ -392,8 +392,15 @@ export async function generateLeadsCsvExport(filters, actor) {
  * Why: Supports Admin compliance and operational auditing.
  * Returns: `{ logs, pagination }`.
  */
-export async function getAuditLogsPage({ page = 1, limit = 30, type = '' }) {
-  const { logs, total } = await listAuditLogs({ page, limit, type });
+export async function getAuditLogsPage({
+  page = 1,
+  limit = 30,
+  type = '',
+  actorId = '',
+  from = '',
+  to = '',
+} = {}) {
+  const { logs, total } = await listAuditLogs({ page, limit, type, actorId, from, to });
   return {
     logs,
     pagination: {
@@ -403,4 +410,46 @@ export async function getAuditLogsPage({ page = 1, limit = 30, type = '' }) {
       totalPages: Math.max(1, Math.ceil(total / limit)),
     },
   };
+}
+
+/**
+ * Generates a formula-safe CSV export of filtered audit log events (Admin only).
+ * What: Fetches up to 2,000 filtered audit log entries and serializes them via `sanitizeCsvCell`.
+ * Why: Supports compliance exports matching on-screen Audit Logs filters.
+ * Returns: UTF-8 CSV string.
+ */
+export async function generateAuditLogsCsv({
+  type = '',
+  actorId = '',
+  from = '',
+  to = '',
+} = {}) {
+  const { logs } = await listAuditLogs({
+    page: 1,
+    limit: 2000,
+    type,
+    actorId,
+    from,
+    to,
+  });
+
+  const headers = ['Event ID', 'Timestamp', 'Type', 'Actor', 'Role', 'Lead Name', 'Lead Email', 'Metadata'];
+  const lines = [headers.join(',')];
+  for (const row of logs) {
+    lines.push(
+      [
+        row.id,
+        row.created_at,
+        row.type,
+        row.actor_name || 'System / Webhook',
+        row.actor_role || '',
+        row.lead_name || '',
+        row.lead_email || '',
+        row.meta ? JSON.stringify(row.meta) : '',
+      ]
+        .map(sanitizeCsvCell)
+        .join(',')
+    );
+  }
+  return lines.join('\r\n');
 }

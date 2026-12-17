@@ -7,6 +7,7 @@
 import { useCallback, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Activity,
   Check,
   Code2,
   Copy,
@@ -14,6 +15,7 @@ import {
   Plus,
   Power,
   RefreshCw,
+  RotateCw,
   ShieldAlert,
   Webhook,
   X,
@@ -21,6 +23,7 @@ import {
 import { apiFetch } from '../api/client.js';
 import { useAuth } from '../api/authContext.jsx';
 import { PERMISSIONS, can } from '../config/permissions.js';
+import { isFeatureEnabled } from '../config/features.js';
 import {
   Badge,
   Button,
@@ -28,6 +31,7 @@ import {
   Drawer,
   EmptyState,
   Input,
+  Segmented,
   Select,
   Skeleton,
   useToast,
@@ -75,6 +79,13 @@ export function SourcesPage() {
   const { addToast } = useToast();
   const canManage = can(user, PERMISSIONS.SOURCES_WRITE);
   const canRotate = can(user, PERMISSIONS.SOURCES_ROTATE_KEY);
+  const canReadWebhooks = can(user, PERMISSIONS.WEBHOOKS_READ) && isFeatureEnabled(user, 'WEBHOOK_LOGS');
+  const canRetryWebhooks = can(user, PERMISSIONS.WEBHOOKS_RETRY);
+
+  const [activeTab, setActiveTab] = useState('channels');
+  const [logStatusFilter, setLogStatusFilter] = useState('');
+  const [logSourceFilter, setLogSourceFilter] = useState('');
+  const [expandedLogId, setExpandedLogId] = useState(null);
 
   const [showCreate, setShowCreate] = useState(false);
   const [name, setName] = useState('');
@@ -100,6 +111,40 @@ export function SourcesPage() {
     queryKey: ['sources', 'snippet', snippetSourceId],
     queryFn: () => apiFetch(`/sources/${snippetSourceId}/snippet`),
     enabled: Boolean(snippetSourceId),
+  });
+
+  const webhookHealthQuery = useQuery({
+    queryKey: ['webhooks', 'health'],
+    queryFn: () => apiFetch('/webhooks/health'),
+    enabled: canReadWebhooks && activeTab === 'webhooks',
+  });
+
+  const webhookLogsQuery = useQuery({
+    queryKey: ['webhooks', 'logs', logStatusFilter, logSourceFilter],
+    queryFn: () => {
+      const qs = new URLSearchParams();
+      if (logStatusFilter) qs.set('status', logStatusFilter);
+      if (logSourceFilter) qs.set('sourceId', logSourceFilter);
+      qs.set('limit', '30');
+      return apiFetch(`/webhooks/logs?${qs.toString()}`);
+    },
+    enabled: canReadWebhooks && activeTab === 'webhooks',
+  });
+
+  const retryWebhookMutation = useMutation({
+    mutationFn: (logId) => apiFetch(`/webhooks/logs/${logId}/retry`, { method: 'POST' }),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['webhooks'] });
+      queryClient.invalidateQueries({ queryKey: ['leads'] });
+      addToast({
+        title: 'Webhook retried cleanly',
+        description: `Lead ${res.result?.lead?.full_name || ''} processed (${res.result?.action || 'ok'})`,
+        tone: 'success',
+      });
+    },
+    onError: (err) => {
+      addToast({ title: 'Retry failed', description: err.message, tone: 'error' });
+    },
   });
 
   const createMutation = useMutation({
@@ -198,12 +243,24 @@ export function SourcesPage() {
           </p>
         </div>
 
-        {canManage && (
-          <Button onClick={() => setShowCreate((prev) => !prev)}>
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            {showCreate ? 'Close Form' : 'New Source'}
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2.5">
+          {canReadWebhooks && (
+            <Segmented
+              value={activeTab}
+              onChange={setActiveTab}
+              options={[
+                { value: 'channels', label: 'Channels' },
+                { value: 'webhooks', label: 'Health & Logs' },
+              ]}
+            />
+          )}
+          {canManage && activeTab === 'channels' && (
+            <Button onClick={() => setShowCreate((prev) => !prev)}>
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              {showCreate ? 'Close Form' : 'New Source'}
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* One-time API Key Reveal Banner */}
@@ -248,7 +305,7 @@ export function SourcesPage() {
       )}
 
       {/* Create Source Form */}
-      {showCreate && canManage && (
+      {activeTab === 'channels' && showCreate && canManage && (
         <Card className="p-5">
           <form onSubmit={handleCreateSubmit} className="space-y-4">
             <h3 className="text-sm font-extrabold text-ink">Create Lead Source</h3>
@@ -312,8 +369,120 @@ export function SourcesPage() {
         </Card>
       )}
 
-      {/* Sources Grid */}
-      {sourcesQuery.isLoading ? (
+      {/* Sources Grid or Webhook Health & Logs */}
+      {activeTab === 'webhooks' && canReadWebhooks ? (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {(webhookHealthQuery.data?.sources || []).map((h) => (
+              <Card key={h.source_id} className="p-4 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-ink truncate">{h.source_name}</span>
+                  <Badge tone={h.failed_7d > 0 ? 'amber' : 'green'}>
+                    {h.successRate}% healthy
+                  </Badge>
+                </div>
+                <div className="flex items-center justify-between text-[11px] text-muted">
+                  <span>7d OK: {h.success_7d}</span>
+                  <span>7d Failed: {h.failed_7d}</span>
+                </div>
+              </Card>
+            ))}
+          </div>
+
+          <Card className="p-0 overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-trackGrey/70 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <Activity className="w-4 h-4 text-indigoPrimary" aria-hidden="true" />
+                <h3 className="text-sm font-extrabold text-ink">Inbound Webhook Delivery Logs</h3>
+              </div>
+              <div className="flex items-center gap-2">
+                <select
+                  aria-label="Filter logs by source"
+                  value={logSourceFilter}
+                  onChange={(e) => setLogSourceFilter(e.target.value)}
+                  className="bg-surface border border-trackGrey rounded-xl px-2.5 py-1 text-xs font-semibold text-ink"
+                >
+                  <option value="">All Sources</option>
+                  {sources.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Filter logs by status"
+                  value={logStatusFilter}
+                  onChange={(e) => setLogStatusFilter(e.target.value)}
+                  className="bg-surface border border-trackGrey rounded-xl px-2.5 py-1 text-xs font-semibold text-ink"
+                >
+                  <option value="">All Statuses</option>
+                  <option value="success">Success</option>
+                  <option value="failed">Failed</option>
+                </select>
+              </div>
+            </div>
+
+            {webhookLogsQuery.isLoading ? (
+              <div className="p-5 space-y-2">
+                <Skeleton className="h-12 w-full rounded-xl" />
+                <Skeleton className="h-12 w-full rounded-xl" />
+              </div>
+            ) : (webhookLogsQuery.data?.logs || []).length === 0 ? (
+              <EmptyState
+                icon={Webhook}
+                title="No webhook deliveries logged yet"
+                description="Send a capture request to any channel endpoint to monitor payload logs here."
+              />
+            ) : (
+              <div className="divide-y divide-trackGrey/60">
+                {(webhookLogsQuery.data?.logs || []).map((log) => (
+                  <div key={log.id} className="px-5 py-3.5 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge tone={log.status === 'success' ? 'green' : 'rose'}>
+                          {log.status} ({log.http_status})
+                        </Badge>
+                        <span className="font-bold text-ink">{log.source_name || log.source_key}</span>
+                        <span className="text-muted">{log.payload_size} bytes</span>
+                        {log.error_reason && (
+                          <span className="text-rose-600 font-semibold">{log.error_reason}</span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() =>
+                            setExpandedLogId((prev) => (prev === log.id ? null : log.id))
+                          }
+                        >
+                          Payload
+                        </Button>
+                        {canRetryWebhooks && log.status === 'failed' && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={retryWebhookMutation.isPending}
+                            onClick={() => retryWebhookMutation.mutate(log.id)}
+                          >
+                            <RotateCw className="w-3 h-3" aria-hidden="true" />
+                            Retry
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                    {expandedLogId === log.id && (
+                      <pre className="p-3 rounded-xl bg-ink text-white/90 text-[11px] overflow-x-auto">
+                        {JSON.stringify(log.sanitized_payload || {}, null, 2)}
+                      </pre>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        </div>
+      ) : sourcesQuery.isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {Array.from({ length: 4 }).map((_, idx) => (
             <Card key={idx} className="space-y-3">

@@ -14,7 +14,7 @@ import { query } from '../db/pool.js';
  */
 export async function findUserByEmail(email) {
   const result = await query(
-    `SELECT id, name, email, password_hash, role, avatar_url, is_active, created_at
+    `SELECT id, name, email, password_hash, role, avatar_url, is_active, onboarding_completed, created_at
      FROM users
      WHERE LOWER(email) = LOWER($1)
      LIMIT 1`,
@@ -31,7 +31,7 @@ export async function findUserByEmail(email) {
  */
 export async function findUserById(id) {
   const result = await query(
-    `SELECT id, name, email, role, avatar_url, is_active, created_at
+    `SELECT id, name, email, role, avatar_url, is_active, onboarding_completed, created_at
      FROM users
      WHERE id = $1
      LIMIT 1`,
@@ -48,7 +48,7 @@ export async function findUserById(id) {
  */
 export async function listUsers() {
   const result = await query(
-    `SELECT id, name, email, role, avatar_url, is_active, created_at
+    `SELECT id, name, email, role, avatar_url, is_active, onboarding_completed, created_at
      FROM users
      ORDER BY CASE role WHEN 'admin' THEN 1 WHEN 'manager' THEN 2 ELSE 3 END, name ASC`
   );
@@ -101,6 +101,10 @@ export async function updateUserById(id, patch) {
     sets.push(`is_active = $${idx++}`);
     params.push(patch.is_active);
   }
+  if (patch.onboarding_completed !== undefined) {
+    sets.push(`onboarding_completed = $${idx++}`);
+    params.push(patch.onboarding_completed);
+  }
 
   if (sets.length === 0) {
     return findUserById(id);
@@ -111,7 +115,7 @@ export async function updateUserById(id, patch) {
     `UPDATE users
      SET ${sets.join(', ')}
      WHERE id = $${idx}
-     RETURNING id, name, email, role, avatar_url, is_active, created_at`,
+     RETURNING id, name, email, role, avatar_url, is_active, onboarding_completed, created_at`,
     params
   );
   return res.rows[0] || null;

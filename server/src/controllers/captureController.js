@@ -5,23 +5,51 @@
  */
 
 import { adaptLeadPayload } from '../adapters/index.js';
+import { insertWebhookLog } from '../repositories/webhookLogRepository.js';
 import { processIncomingLead } from '../services/leadProcessingService.js';
 
 /**
  * Handles POST /api/capture/:sourceKey (plus dedicated /meta and /google endpoints).
- * What: Selects adapter (or explicit adapterOverride for /meta and /google), normalizes payload, and processes lead.
+ * What: Selects adapter (or explicit adapterOverride for /meta and /google), normalizes payload, processes lead, and logs redacted webhook health.
  * Why: Single clean HTTP entry point for every external webhook or embedded form.
  * Returns: HTTP 201 on new lead or HTTP 200 on duplicate merge, with `{ action, lead }`.
  */
 export function makeCaptureHandler(adapterOverride = null) {
   return async (req, res) => {
-    const rawLead = adaptLeadPayload(req.source, req.body, adapterOverride);
-    const result = await processIncomingLead({
-      rawLead,
-      source: req.source,
-    });
+    const payloadStr = JSON.stringify(req.body || {});
+    const payloadSize = Buffer.byteLength(payloadStr, 'utf8');
 
-    const status = result.action === 'created' ? 201 : 200;
-    res.status(status).json(result);
+    try {
+      const rawLead = adaptLeadPayload(req.source, req.body, adapterOverride);
+      const result = await processIncomingLead({
+        rawLead,
+        source: req.source,
+      });
+
+      const status = result.action === 'created' ? 201 : 200;
+      await insertWebhookLog({
+        sourceId: req.source?.id || null,
+        sourceKey: req.source?.key || req.params?.sourceKey || 'unknown',
+        status: 'success',
+        httpStatus: status,
+        payloadSize,
+        sanitizedPayload: req.body || {},
+        leadId: result.lead?.id || null,
+      }).catch(() => {});
+
+      res.status(status).json(result);
+    } catch (err) {
+      await insertWebhookLog({
+        sourceId: req.source?.id || null,
+        sourceKey: req.source?.key || req.params?.sourceKey || 'unknown',
+        status: 'failed',
+        httpStatus: err.statusCode || 500,
+        payloadSize,
+        errorReason: err.message || 'Webhook ingestion failed',
+        sanitizedPayload: req.body || {},
+      }).catch(() => {});
+
+      throw err;
+    }
   };
 }

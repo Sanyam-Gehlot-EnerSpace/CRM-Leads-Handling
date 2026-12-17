@@ -509,7 +509,14 @@ export async function deleteLeadRow(client, id) {
  * Why: Gives Admins a centralized audit trail across lead captures, merges, reassignments, and stage moves.
  * Returns: `{ logs, total }`.
  */
-export async function listAuditLogs({ page = 1, limit = 30, type = '' } = {}) {
+export async function listAuditLogs({
+  page = 1,
+  limit = 30,
+  type = '',
+  actorId = '',
+  from = '',
+  to = '',
+} = {}) {
   const offset = (page - 1) * limit;
   const conditions = [];
   const params = [];
@@ -518,6 +525,18 @@ export async function listAuditLogs({ page = 1, limit = 30, type = '' } = {}) {
   if (type) {
     conditions.push(`a.type = $${idx++}`);
     params.push(type);
+  }
+  if (actorId) {
+    conditions.push(`a.actor_id = $${idx++}`);
+    params.push(actorId);
+  }
+  if (from) {
+    conditions.push(`a.created_at >= $${idx++}::timestamptz`);
+    params.push(`${from}T00:00:00.000Z`);
+  }
+  if (to) {
+    conditions.push(`a.created_at <= $${idx++}::timestamptz`);
+    params.push(`${to}T23:59:59.999Z`);
   }
 
   const whereSql = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';

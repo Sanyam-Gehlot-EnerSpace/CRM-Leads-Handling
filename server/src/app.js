@@ -28,6 +28,7 @@ import duplicateRoutes from './routes/duplicateRoutes.js';
 import templateRoutes from './routes/templateRoutes.js';
 import goalRoutes from './routes/goalRoutes.js';
 import reportRoutes from './routes/reportRoutes.js';
+import webhookRoutes from './routes/webhookRoutes.js';
 import { authenticate } from './middleware/auth.js';
 import { sseStreamHandler } from './realtime/sseHub.js';
 import './services/notificationService.js';
@@ -87,6 +88,7 @@ app.use('/api/duplicates', duplicateRoutes);
 app.use('/api/templates', templateRoutes);
 app.use('/api/goals', goalRoutes);
 app.use('/api/reports', reportRoutes);
+app.use('/api/webhooks', webhookRoutes);
 app.get('/api/stream', authenticate, sseStreamHandler);
 
 // 404 & unified error handler

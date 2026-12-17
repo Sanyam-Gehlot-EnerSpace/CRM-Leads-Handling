@@ -4,6 +4,9 @@
  * TECHNICAL NOTES: Thin controller layer — delegates business rules to authService.
  */
 
+import { FEATURES } from '../config/features.js';
+import { getPermissionsForRole } from '../config/permissions.js';
+import { updateUserById } from '../repositories/userRepository.js';
 import { loginUser } from '../services/authService.js';
 
 /**
@@ -25,4 +28,22 @@ export async function login(req, res) {
  */
 export async function me(req, res) {
   res.json({ user: req.user });
+}
+
+/**
+ * Handles POST /api/auth/onboarding.
+ * What: Persists `onboarding_completed` flag on the signed-in user record.
+ * Why: Keeps the interactive tour dismissed across devices and logins once finished or skipped.
+ * Returns: HTTP 200 `{ user }`.
+ */
+export async function updateOnboarding(req, res) {
+  const completed = req.body?.completed !== false;
+  const updated = await updateUserById(req.user.id, { onboarding_completed: completed });
+  res.json({
+    user: {
+      ...updated,
+      permissions: getPermissionsForRole(updated.role),
+      features: FEATURES,
+    },
+  });
 }

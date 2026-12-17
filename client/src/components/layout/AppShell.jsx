@@ -16,6 +16,7 @@ import { useToast } from '../ui/index.js';
 import { playSubtleChime } from '../ui/CelebrationEffects.jsx';
 import { CommandPalette } from './CommandPalette.jsx';
 import { FloatingSidebar } from './FloatingSidebar.jsx';
+import { OnboardingTour, WhatsNewModal } from './OnboardingTour.jsx';
 import { TopBar } from './TopBar.jsx';
 
 /**
@@ -55,7 +56,9 @@ export function AppShell() {
   const { theme } = useTheme();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [whatsNewOpen, setWhatsNewOpen] = useState(false);
   const commandEnabled = isFeatureEnabled(user, 'COMMAND_PALETTE');
+  const tourEnabled = isFeatureEnabled(user, 'ONBOARDING_TOUR');
 
   const { data: settingsData } = useQuery({
     queryKey: ['settings'],
@@ -122,6 +125,7 @@ export function AppShell() {
             unreadCount={unreadCount}
             onOpenPalette={commandEnabled ? () => setPaletteOpen(true) : undefined}
             onOpenShortcuts={commandEnabled ? () => setShortcutsOpen(true) : undefined}
+            onOpenWhatsNew={tourEnabled ? () => setWhatsNewOpen(true) : undefined}
           />
           <main className="flex-1 min-w-0">
             <Outlet context={{ latestHighlightId }} />
@@ -135,6 +139,12 @@ export function AppShell() {
           shortcutsOpen={shortcutsOpen}
           onShortcutsOpenChange={setShortcutsOpen}
         />
+      )}
+      {tourEnabled && (
+        <>
+          <OnboardingTour />
+          <WhatsNewModal open={whatsNewOpen} onClose={() => setWhatsNewOpen(false)} />
+        </>
       )}
     </div>
   );

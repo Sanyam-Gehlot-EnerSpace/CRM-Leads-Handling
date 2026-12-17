@@ -5,7 +5,7 @@
  */
 
 import { Router } from 'express';
-import { login, me } from '../controllers/authController.js';
+import { login, me, updateOnboarding } from '../controllers/authController.js';
 import { authenticate } from '../middleware/auth.js';
 import { authRateLimiter } from '../middleware/rateLimit.js';
 import { validate } from '../middleware/validate.js';
@@ -16,5 +16,6 @@ const router = Router();
 
 router.post('/login', authRateLimiter, validate({ body: loginSchema }), asyncHandler(login));
 router.get('/me', authenticate, asyncHandler(me));
+router.post('/onboarding', authenticate, asyncHandler(updateOnboarding));
 
 export default router;

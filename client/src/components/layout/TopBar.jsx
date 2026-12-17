@@ -12,6 +12,7 @@ import {
   CheckCheck,
   ChevronDown,
   Contrast,
+  Gift,
   Keyboard,
   LogOut,
   Moon,
@@ -47,6 +48,7 @@ export function TopBar({
   unreadCount = 0,
   onOpenPalette,
   onOpenShortcuts,
+  onOpenWhatsNew,
 }) {
   const { user, logout } = useAuth();
   const { theme, cycleTheme } = useTheme();
@@ -118,6 +120,18 @@ export function TopBar({
             className="hidden md:inline-flex w-9 h-9 rounded-full bg-white/85 border border-white items-center justify-center text-muted hover:text-indigoPrimary hover:bg-white shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary"
           >
             <Keyboard className="w-4 h-4" aria-hidden="true" />
+          </button>
+        )}
+
+        {onOpenWhatsNew && (
+          <button
+            type="button"
+            onClick={onOpenWhatsNew}
+            title="What's New in LeadPulse"
+            aria-label="What's New in LeadPulse"
+            className="hidden lg:inline-flex w-9 h-9 rounded-full bg-white/85 border border-white items-center justify-center text-muted hover:text-indigoPrimary hover:bg-white shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary"
+          >
+            <Gift className="w-4 h-4 text-indigoPrimary" aria-hidden="true" />
           </button>
         )}
 
