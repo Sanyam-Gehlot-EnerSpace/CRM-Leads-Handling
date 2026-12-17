@@ -7,16 +7,11 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Sparkles, ArrowRight } from 'lucide-react';
 import { useAuth } from '../api/authContext.jsx';
+import { loginFormSchema } from '../validators/schemas.js';
 import { Button, Card, Input } from '../components/ui/index.js';
-
-const loginSchema = z.object({
-  email: z.string().trim().email('Enter a valid email address'),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
-});
 
 /**
  * Login page component.
@@ -36,7 +31,7 @@ export function LoginPage() {
     setValue,
     formState: { errors, isSubmitting },
   } = useForm({
-    resolver: zodResolver(loginSchema),
+    resolver: zodResolver(loginFormSchema),
     defaultValues: { email: '', password: '' },
   });
 

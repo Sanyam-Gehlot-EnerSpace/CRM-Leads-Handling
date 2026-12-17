@@ -26,23 +26,32 @@ import { listAssignableAgents } from '../repositories/userRepository.js';
 
 export const leadEventBus = new EventEmitter();
 
+const SAFE_NAME_REGEX = /^[\p{L}\p{N}\s.'-]+$/u;
+const SAFE_UTM_REGEX = /^[\p{L}\p{N}\s._\-/:+]*$/u;
+
 /**
  * Validates and normalizes a unified raw lead object before DB persistence.
- * What: Cleans full name, validates email/phone formats, requires name + (email or phone).
- * Why: Rejects unusable junk payloads with clear field-level messages before opening a DB transaction.
+ * What: Cleans full name, validates email/phone/submitted_at formats, enforces field length caps, and requires name + (email or phone).
+ * Why: Rejects unusable or malformed payloads with clear field-level messages before opening a DB transaction.
  * Returns: Clean normalized lead data object.
  */
 export function validateAndNormalizeLead(rawInput, defaultCountry = env.defaultCountry) {
   const fullName = normalizeName(rawInput?.full_name);
   const { email, emailNormalized, valid: emailValid } = normalizeEmail(rawInput?.email);
   const { phoneRaw, phoneE164, valid: phoneValid } = normalizePhone(rawInput?.phone, defaultCountry);
+  const submitted = normalizeSubmittedAt(rawInput?.submitted_at);
 
   const validationErrors = [];
 
   if (!fullName) {
     validationErrors.push({ field: 'full_name', message: 'Lead full name is required' });
+  } else if (fullName.length > 160 || !SAFE_NAME_REGEX.test(fullName)) {
+    validationErrors.push({
+      field: 'full_name',
+      message: 'Lead full name must be <= 160 characters and contain valid name characters',
+    });
   }
-  if (!emailValid) {
+  if (!emailValid || (email && email.length > 255)) {
     validationErrors.push({ field: 'email', message: 'Email address format is invalid' });
   }
   if (!phoneValid) {
@@ -56,6 +65,40 @@ export function validateAndNormalizeLead(rawInput, defaultCountry = env.defaultC
       field: 'contact',
       message: 'At least one valid email address or phone number is required',
     });
+  }
+  if (!submitted.valid) {
+    validationErrors.push({
+      field: 'submitted_at',
+      message: submitted.reason || 'Invalid submitted_at date',
+    });
+  }
+
+  const cleanMessage = rawInput?.message ? String(rawInput.message).trim() : null;
+  if (cleanMessage && cleanMessage.length > 4000) {
+    validationErrors.push({
+      field: 'message',
+      message: 'Message cannot exceed 4000 characters',
+    });
+  }
+
+  const utmFields = [
+    ['campaign', rawInput?.campaign, 160],
+    ['utm_source', rawInput?.utm_source, 120],
+    ['utm_medium', rawInput?.utm_medium, 120],
+    ['utm_campaign', rawInput?.utm_campaign, 160],
+    ['utm_term', rawInput?.utm_term, 120],
+    ['utm_content', rawInput?.utm_content, 160],
+  ];
+
+  for (const [field, val, maxLen] of utmFields) {
+    if (val === undefined || val === null || String(val).trim() === '') continue;
+    const str = String(val).trim();
+    if (str.length > maxLen || !SAFE_UTM_REGEX.test(str)) {
+      validationErrors.push({
+        field,
+        message: `${field} must be <= ${maxLen} characters without special script characters`,
+      });
+    }
   }
 
   if (validationErrors.length > 0) {
@@ -72,14 +115,14 @@ export function validateAndNormalizeLead(rawInput, defaultCountry = env.defaultC
     emailNormalized,
     phoneRaw,
     phoneE164,
-    message: rawInput?.message ? String(rawInput.message).trim() : null,
+    message: cleanMessage,
     campaign: rawInput?.campaign ? String(rawInput.campaign).trim() : null,
     utmSource: rawInput?.utm_source ? String(rawInput.utm_source).trim() : null,
     utmMedium: rawInput?.utm_medium ? String(rawInput.utm_medium).trim() : null,
     utmCampaign: rawInput?.utm_campaign ? String(rawInput.utm_campaign).trim() : null,
     utmTerm: rawInput?.utm_term ? String(rawInput.utm_term).trim() : null,
     utmContent: rawInput?.utm_content ? String(rawInput.utm_content).trim() : null,
-    submittedAt: normalizeSubmittedAt(rawInput?.submitted_at),
+    submittedAt: submitted.date,
     rawPayload: rawInput?.raw_payload || {},
   };
 }

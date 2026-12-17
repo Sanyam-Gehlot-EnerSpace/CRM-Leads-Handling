@@ -8,13 +8,14 @@ import { Readable } from 'node:stream';
 import { parse } from 'csv-parse';
 import { AppError } from '../utils/errors.js';
 import { adaptCsvRow, suggestCsvMapping } from '../adapters/csvAdapter.js';
+import { MAX_IMPORT_ROWS } from '../validators/importValidator.js';
 import {
   createImportJob,
   finishImportJob,
   listImportJobs,
 } from '../repositories/importRepository.js';
 import { findSourceById, findSourceByKey, listSources } from '../repositories/sourceRepository.js';
-import { processIncomingLead } from './leadProcessingService.js';
+import { leadEventBus, processIncomingLead } from './leadProcessingService.js';
 
 /**
  * Parses a CSV buffer into an array of row objects keyed by header names.
@@ -33,10 +34,14 @@ export async function parseCsvBuffer(buffer) {
   const rows = [];
   let headers = [];
 
+  const FORBIDDEN_CSV_HEADERS = new Set(['__proto__', 'constructor', 'prototype']);
+
   const parser = Readable.from(buffer).pipe(
     parse({
       columns: (headerRow) => {
-        headers = headerRow.map((h) => String(h).trim());
+        headers = headerRow
+          .map((h) => String(h).trim())
+          .map((h) => (FORBIDDEN_CSV_HEADERS.has(h.toLowerCase()) ? `col_${h}` : h));
         return headers;
       },
       bom: true,
@@ -151,6 +156,8 @@ async function executeBulkRows({ type, rows, columnMapping, sourceId, actorId })
     errors,
   });
 
+  leadEventBus.emit('import.completed', { job: completed, actorId });
+
   return completed;
 }
 
@@ -166,6 +173,12 @@ export async function importCsvLeads({ buffer, columnMapping, sourceId, actorId 
     throw new AppError('CSV contains headers but zero data rows', {
       statusCode: 400,
       code: 'EMPTY_CSV',
+    });
+  }
+  if (rows.length > MAX_IMPORT_ROWS) {
+    throw new AppError(`CSV exceeds maximum allowed ${MAX_IMPORT_ROWS} rows per import`, {
+      statusCode: 400,
+      code: 'IMPORT_LIMIT_EXCEEDED',
     });
   }
 

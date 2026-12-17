@@ -6,6 +6,7 @@
 
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import { z } from 'zod';
+import { checkCalendarDate } from '../validators/dateValidator.js';
 
 const emailValidator = z.string().email();
 
@@ -86,13 +87,26 @@ export function normalizePhone(rawPhone, defaultCountry = 'US') {
 }
 
 /**
- * Parses an incoming timestamp string/number into a valid Date, falling back to now.
- * What: Handles ISO dates, numeric timestamps, or missing dates safely.
- * Why: Protects PostgreSQL TIMESTAMPTZ columns from invalid date strings in external webhooks.
- * Returns: Valid JavaScript Date object.
+ * Parses and validates an incoming `submitted_at` timestamp string/number.
+ * What: Accepts missing values (defaulting to now), epoch numbers, or valid ISO dates not before 2000 and not in the future.
+ * Why: Blocks impossible calendar dates (e.g., Feb 30) or future timestamps from skewing analytics charts.
+ * Returns: `{ date: Date, valid: boolean, reason?: string }`.
  */
 export function normalizeSubmittedAt(rawValue) {
-  if (!rawValue) return new Date();
-  const parsed = new Date(rawValue);
-  return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+  if (rawValue === undefined || rawValue === null || rawValue === '') {
+    return { date: new Date(), valid: true };
+  }
+
+  if (typeof rawValue === 'number' && Number.isFinite(rawValue)) {
+    const dt = new Date(rawValue);
+    if (Number.isNaN(dt.getTime())) {
+      return { date: null, valid: false, reason: 'Invalid numeric submitted_at timestamp' };
+    }
+    const iso = dt.toISOString();
+    const check = checkCalendarDate(iso, { notFuture: true });
+    return { date: check.date, valid: check.valid, reason: check.reason };
+  }
+
+  const check = checkCalendarDate(String(rawValue), { notFuture: true });
+  return { date: check.date, valid: check.valid, reason: check.reason };
 }

@@ -7,27 +7,31 @@
 import { z } from 'zod';
 import { SOURCE_TYPES } from '../config/constants.js';
 
-export const createSourceSchema = z.object({
-  key: z
-    .string()
-    .trim()
-    .min(2)
-    .max(80)
-    .regex(/^[a-z0-9-]+$/, 'Key must contain only lowercase letters, numbers, and hyphens')
-    .optional(),
-  name: z.string().trim().min(2, 'Source name must be at least 2 characters').max(120),
-  type: z.enum(SOURCE_TYPES),
-  field_mapping: z.record(z.any()).optional().default({}),
-  default_assignee_id: z.string().uuid().nullable().optional(),
-  is_active: z.boolean().optional().default(true),
-});
+export const createSourceSchema = z
+  .object({
+    key: z
+      .string()
+      .trim()
+      .min(2)
+      .max(80)
+      .regex(/^[a-z0-9-]+$/, 'Key must contain only lowercase letters, numbers, and hyphens')
+      .optional(),
+    name: z.string().trim().min(2, 'Source name must be at least 2 characters').max(120),
+    type: z.enum(SOURCE_TYPES),
+    field_mapping: z.record(z.any()).optional().default({}),
+    default_assignee_id: z.string().uuid().nullable().optional(),
+    is_active: z.boolean().optional().default(true),
+  })
+  .strict();
 
-export const updateSourceSchema = z.object({
-  name: z.string().trim().min(2).max(120).optional(),
-  field_mapping: z.record(z.any()).optional(),
-  default_assignee_id: z.string().uuid().nullable().optional(),
-  is_active: z.boolean().optional(),
-});
+export const updateSourceSchema = z
+  .object({
+    name: z.string().trim().min(2).max(120).optional(),
+    field_mapping: z.record(z.any()).optional(),
+    default_assignee_id: z.string().uuid().nullable().optional(),
+    is_active: z.boolean().optional(),
+  })
+  .strict();
 
 export const sourceIdParamSchema = z.object({
   id: z.string().uuid('Invalid source ID'),
