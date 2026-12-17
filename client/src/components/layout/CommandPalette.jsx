@@ -12,9 +12,11 @@ import {
   BarChart3,
   CalendarCheck2,
   Command,
+  GitMerge,
   KanbanSquare,
   Keyboard,
   LayoutGrid,
+  MessageSquareText,
   Search,
   Settings,
   ShieldCheck,
@@ -85,6 +87,24 @@ export function CommandPalette({ open, onOpenChange, shortcutsOpen, onShortcutsO
         label: 'Go to Tasks & Calendar',
         icon: CalendarCheck2,
         run: () => navigate('/tasks'),
+      });
+    }
+    if (can(user, PERMISSIONS.DUPLICATES_REVIEW) && isFeatureEnabled(user, 'DUPLICATE_REVIEW')) {
+      items.push({
+        id: 'nav-duplicates',
+        group: 'Pages',
+        label: 'Review Duplicate Candidates',
+        icon: GitMerge,
+        run: () => navigate('/duplicates'),
+      });
+    }
+    if (can(user, PERMISSIONS.TEMPLATES_READ) && isFeatureEnabled(user, 'MESSAGE_TEMPLATES')) {
+      items.push({
+        id: 'nav-templates',
+        group: 'Pages',
+        label: 'Open Message Templates',
+        icon: MessageSquareText,
+        run: () => navigate('/templates'),
       });
     }
     if (can(user, PERMISSIONS.SOURCES_READ)) {

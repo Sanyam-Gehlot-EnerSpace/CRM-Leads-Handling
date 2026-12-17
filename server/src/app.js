@@ -24,6 +24,8 @@ import auditRoutes from './routes/auditRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import taskRoutes from './routes/taskRoutes.js';
 import { tagsRouter, viewsRouter } from './routes/tagViewRoutes.js';
+import duplicateRoutes from './routes/duplicateRoutes.js';
+import templateRoutes from './routes/templateRoutes.js';
 import { authenticate } from './middleware/auth.js';
 import { sseStreamHandler } from './realtime/sseHub.js';
 import './services/notificationService.js';
@@ -79,6 +81,8 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/tasks', taskRoutes);
 app.use('/api/tags', tagsRouter);
 app.use('/api/views', viewsRouter);
+app.use('/api/duplicates', duplicateRoutes);
+app.use('/api/templates', templateRoutes);
 app.get('/api/stream', authenticate, sseStreamHandler);
 
 // 404 & unified error handler

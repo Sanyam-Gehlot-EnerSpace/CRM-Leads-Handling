@@ -43,6 +43,12 @@ const NotificationsPage = lazy(() =>
 const TasksPage = lazy(() =>
   import('./pages/TasksPage.jsx').then((m) => ({ default: m.TasksPage }))
 );
+const DuplicatesPage = lazy(() =>
+  import('./pages/DuplicatesPage.jsx').then((m) => ({ default: m.DuplicatesPage }))
+);
+const TemplatesPage = lazy(() =>
+  import('./pages/TemplatesPage.jsx').then((m) => ({ default: m.TemplatesPage }))
+);
 
 /**
  * Route guard restricting page access to users holding the required permission.
@@ -184,6 +190,32 @@ export default function App() {
                       <Suspense fallback={<PageLoader />}>
                         <TasksPage />
                       </Suspense>
+                    }
+                  />
+                  <Route
+                    path="/duplicates"
+                    element={
+                      <PermissionGuard
+                        permission={PERMISSIONS.DUPLICATES_REVIEW}
+                        message="Only Managers and Admins can access Duplicate Review."
+                      >
+                        <Suspense fallback={<PageLoader />}>
+                          <DuplicatesPage />
+                        </Suspense>
+                      </PermissionGuard>
+                    }
+                  />
+                  <Route
+                    path="/templates"
+                    element={
+                      <PermissionGuard
+                        permission={PERMISSIONS.TEMPLATES_READ}
+                        message="Sign in to view outreach templates."
+                      >
+                        <Suspense fallback={<PageLoader />}>
+                          <TemplatesPage />
+                        </Suspense>
+                      </PermissionGuard>
                     }
                   />
                   <Route

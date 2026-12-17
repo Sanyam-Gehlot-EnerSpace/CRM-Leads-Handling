@@ -27,6 +27,7 @@ import {
 } from '../validators/leadValidator.js';
 import { attachLeadTagController, detachLeadTagController } from './tagViewRoutes.js';
 import { attachLeadTagSchema, tagDetachParamsSchema } from '../validators/tagViewValidator.js';
+import { leadOutreachSchema, sendLeadOutreachController } from './templateRoutes.js';
 
 const router = Router();
 
@@ -85,6 +86,12 @@ router.delete(
   requirePermission(PERMISSIONS.LEADS_UPDATE),
   validate({ params: tagDetachParamsSchema }),
   asyncHandler(detachLeadTagController)
+);
+router.post(
+  '/:id/outreach',
+  requirePermission(PERMISSIONS.LEADS_UPDATE),
+  validate({ params: leadIdParamSchema, body: leadOutreachSchema }),
+  asyncHandler(sendLeadOutreachController)
 );
 
 export default router;

@@ -78,6 +78,16 @@ function describeActivity(activity) {
       return 'Lead owner updated';
     case 'note_added':
       return 'Added a team note';
+    case 'task_created':
+      return `Scheduled task: ${meta.title || 'Follow-up'}`;
+    case 'task_completed':
+      return `Completed task: ${meta.title || 'Follow-up'}`;
+    case 'tag_added':
+      return `Added tag "${meta.name || ''}"`;
+    case 'tag_removed':
+      return `Removed tag "${meta.name || ''}"`;
+    case 'outreach_sent':
+      return `Sent ${meta.channel || 'email'} outreach (${meta.templateName || 'Custom'})`;
     case 'updated':
       return 'Updated lead details';
     default:
@@ -107,6 +117,9 @@ export const LeadDrawer = memo(function LeadDrawer({
   const [quickTaskTitle, setQuickTaskTitle] = useState('');
   const [selectedTagId, setSelectedTagId] = useState('');
   const [newTagName, setNewTagName] = useState('');
+  const [outreachChannel, setOutreachChannel] = useState('email');
+  const [outreachTplId, setOutreachTplId] = useState('');
+  const [outreachBody, setOutreachBody] = useState('');
   const [quickTaskDue, setQuickTaskDue] = useState(() => {
     const d = new Date(Date.now() + 3_600_000);
     const pad = (n) => String(n).padStart(2, '0');
@@ -116,6 +129,7 @@ export const LeadDrawer = memo(function LeadDrawer({
   });
   const tasksEnabled = isFeatureEnabled(user, 'TASKS_CALENDAR');
   const tagsEnabled = isFeatureEnabled(user, 'TAGS_SAVED_VIEWS');
+  const outreachEnabled = isFeatureEnabled(user, 'MESSAGE_TEMPLATES');
   const canCreateGlobalTag = can(user, PERMISSIONS.TAGS_MANAGE);
 
   const detailQuery = useQuery({
@@ -181,6 +195,32 @@ export const LeadDrawer = memo(function LeadDrawer({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tags'] });
       queryClient.invalidateQueries({ queryKey: ['leads'] });
+    },
+  });
+
+  const templatesQuery = useQuery({
+    queryKey: ['templates'],
+    queryFn: () => apiFetch('/templates'),
+    enabled: Boolean(leadId) && outreachEnabled,
+    staleTime: 60_000,
+  });
+
+  const outreachMutation = useMutation({
+    mutationFn: (payload) =>
+      apiFetch(`/leads/${leadId}/outreach`, { method: 'POST', body: JSON.stringify(payload) }),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['leads'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      setOutreachBody('');
+      setOutreachTplId('');
+      addToast({
+        title: `${res.delivery?.channel?.toUpperCase() || 'Outreach'} sent & logged`,
+        description: res.delivery?.preview || 'First contact SLA updated',
+        tone: 'success',
+      });
+    },
+    onError: (err) => {
+      addToast({ title: 'Outreach failed', description: err.message, tone: 'error' });
     },
   });
 
@@ -674,6 +714,78 @@ export const LeadDrawer = memo(function LeadDrawer({
                   })}
                 </ul>
               )}
+            </Card>
+          )}
+
+          {/* Quick Outreach Composer */}
+          {outreachEnabled && (
+            <Card className="p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Send className="w-4 h-4 text-indigoPrimary" aria-hidden="true" />
+                  <h3 className="text-xs font-extrabold text-ink uppercase tracking-wider">
+                    Quick Outreach
+                  </h3>
+                </div>
+                <select
+                  aria-label="Outreach channel"
+                  value={outreachChannel}
+                  onChange={(e) => setOutreachChannel(e.target.value)}
+                  className="bg-surface border border-trackGrey rounded-xl px-2.5 py-1 text-xs font-semibold text-ink"
+                >
+                  <option value="email">Email</option>
+                  <option value="whatsapp">WhatsApp</option>
+                  <option value="sms">SMS</option>
+                </select>
+              </div>
+
+              <select
+                aria-label="Choose message template"
+                value={outreachTplId}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setOutreachTplId(id);
+                  const found = (templatesQuery.data?.templates || []).find((t) => t.id === id);
+                  if (found) {
+                    setOutreachChannel(found.channel);
+                    setOutreachBody(found.body);
+                  }
+                }}
+                className="w-full bg-surface border border-trackGrey rounded-xl px-3 py-1.5 text-xs font-semibold text-ink"
+              >
+                <option value="">Write custom message or pick template...</option>
+                {(templatesQuery.data?.templates || []).map((t) => (
+                  <option key={t.id} value={t.id}>
+                    [{t.channel.toUpperCase()}] {t.name}
+                  </option>
+                ))}
+              </select>
+
+              <Textarea
+                id="outreach-body"
+                rows={3}
+                value={outreachBody}
+                onChange={(e) => setOutreachBody(e.target.value)}
+                placeholder="Hi {{first_name}}, thanks for reaching out via {{source}}!"
+              />
+
+              <div className="flex justify-end">
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={(!outreachBody.trim() && !outreachTplId) || outreachMutation.isPending}
+                  onClick={() =>
+                    outreachMutation.mutate({
+                      template_id: outreachTplId || undefined,
+                      channel: outreachChannel,
+                      body: outreachBody.trim() || undefined,
+                    })
+                  }
+                >
+                  <Send className="w-3.5 h-3.5" aria-hidden="true" />
+                  {outreachMutation.isPending ? 'Sending...' : `Send via ${outreachChannel}`}
+                </Button>
+              </div>
             </Card>
           )}
 

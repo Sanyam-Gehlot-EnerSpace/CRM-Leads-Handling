@@ -31,6 +31,8 @@ function getPageTitle(pathname, search) {
   }
   if (pathname === '/sources') return 'Lead Sources';
   if (pathname === '/tasks') return 'Tasks & Calendar';
+  if (pathname === '/duplicates') return 'Duplicate Review';
+  if (pathname === '/templates') return 'Message Templates';
   if (pathname === '/import') return 'Bulk Import';
   if (pathname === '/analytics') return 'Analytics';
   if (pathname === '/audit') return 'Audit Logs';
