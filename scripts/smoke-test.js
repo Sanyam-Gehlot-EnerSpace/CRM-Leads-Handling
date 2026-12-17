@@ -104,6 +104,7 @@ async function runSmokeTest() {
   console.log('1. Login OK');
 
   // 2. Capture lead via Website Form + duplicate via Meta Ads -> merged_count = 1
+  const phoneFor = (offset) => String((stamp + offset) % 10000).padStart(4, '0');
   const email = `smoke.dedup.${stamp}@example.com`;
   const first = await apiJson('/capture/website-form', {
     method: 'POST',
@@ -111,7 +112,7 @@ async function runSmokeTest() {
     body: JSON.stringify({
       full_name: 'smoke test prospect',
       email,
-      phone: '(628) 555-0133',
+      phone: `(415) 890-${phoneFor(0)}`,
       message: 'First touch on website',
     }),
   });
@@ -163,8 +164,8 @@ async function runSmokeTest() {
   // 5. Small CSV import + JSON import
   const csvContent = [
     'Full Name,Email,Phone,Message',
-    `CSV Smoke One,csv.smoke.1.${stamp}@example.com,+16285550141,CSV row 1`,
-    `CSV Smoke Two,csv.smoke.2.${stamp}@example.com,+16285550142,CSV row 2`,
+    `CSV Smoke One,csv.smoke.1.${stamp}@example.com,+1415890${phoneFor(1)},CSV row 1`,
+    `CSV Smoke Two,csv.smoke.2.${stamp}@example.com,+1415890${phoneFor(2)},CSV row 2`,
   ].join('\n');
 
   const formData = new FormData();
@@ -187,7 +188,7 @@ async function runSmokeTest() {
         {
           full_name: 'JSON Smoke Lead',
           email: `json.smoke.${stamp}@example.com`,
-          phone: '+16285550143',
+          phone: `+1415890${phoneFor(3)}`,
           message: 'JSON import test',
         },
       ],

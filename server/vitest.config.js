@@ -9,6 +9,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     environment: 'node',
+    fileParallelism: false,
     include: ['tests/**/*.test.js'],
     exclude: ['**/._*', '**/node_modules/**'],
   },

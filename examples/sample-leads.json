@@ -1,0 +1,42 @@
+[
+  {
+    "full_name": "Vikram Desai",
+    "email": "vikram.desai@cloudpeak.io",
+    "phone": "+1 415 892 3301",
+    "message": "Interested in multi-channel lead routing for our 12 reps",
+    "campaign": "Partner Referral Q4",
+    "utm_source": "partner",
+    "utm_medium": "referral"
+  },
+  {
+    "full_name": "Priya Nair",
+    "email": "priya.nair@vervehealth.org",
+    "phone": "(415) 892-3302",
+    "message": "Evaluating LeadPulse for inbound clinic inquiries",
+    "campaign": "Healthcare Demo",
+    "utm_source": "google",
+    "utm_medium": "cpc"
+  },
+  {
+    "full_name": "Siddharth Rao",
+    "email": "sid.rao@novatech.ai",
+    "phone": "+14158923303",
+    "message": "Need API key webhook integration with our Next.js site",
+    "campaign": "Dev Launch",
+    "utm_source": "github",
+    "utm_medium": "organic"
+  },
+  {
+    "full_name": "Vikram D.",
+    "phone": "(415) 892-3301",
+    "message": "Second touch via JSON batch — tests phone_e164 deduplication merge",
+    "campaign": "Partner Referral Q4",
+    "utm_source": "whatsapp",
+    "utm_medium": "chat"
+  },
+  {
+    "full_name": "",
+    "email": "missing.name@example.com",
+    "message": "Intentionally missing full_name to demonstrate per-row error reporting"
+  }
+]

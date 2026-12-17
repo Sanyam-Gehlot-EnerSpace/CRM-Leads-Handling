@@ -127,7 +127,7 @@ export function FloatingSidebar({ unreadCount = 0, onClearUnread }) {
         aria-label="Mobile Navigation"
         className="lg:hidden fixed bottom-3 left-3 right-3 z-30 bg-white/95 backdrop-blur-md rounded-full shadow-pill border border-white px-3 py-2 flex items-center justify-around"
       >
-        {NAV_ITEMS.slice(0, 5).map((item) => {
+        {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const active = item.match(location);
           return (
@@ -135,24 +135,26 @@ export function FloatingSidebar({ unreadCount = 0, onClearUnread }) {
               key={item.to}
               to={item.to}
               aria-label={item.label}
+              aria-current={active ? 'page' : undefined}
               className={clsx(
-                'w-10 h-10 rounded-full flex items-center justify-center transition-colors',
+                'w-9 h-9 rounded-full flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary',
                 active ? 'bg-indigoPrimary text-white' : 'text-muted'
               )}
             >
-              <Icon className="w-5 h-5" />
+              <Icon className="w-[18px] h-[18px]" />
             </Link>
           );
         })}
         <Link
           to="/settings"
           aria-label="Settings"
+          aria-current={location.pathname === '/settings' ? 'page' : undefined}
           className={clsx(
-            'w-10 h-10 rounded-full flex items-center justify-center transition-colors',
+            'w-9 h-9 rounded-full flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary',
             location.pathname === '/settings' ? 'bg-indigoPrimary text-white' : 'text-muted'
           )}
         >
-          <Settings className="w-5 h-5" />
+          <Settings className="w-[18px] h-[18px]" />
         </Link>
       </nav>
     </>

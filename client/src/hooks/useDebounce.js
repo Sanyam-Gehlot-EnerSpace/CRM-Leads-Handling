@@ -1,24 +1,26 @@
 /**
  * FILE: client/src/hooks/useDebounce.js
- * PURPOSE (plain English): Waits briefly until a user pauses typing before firing a search query, keeping the app fast and responsive.
- * TECHNICAL NOTES: Standard React debounce hook defaulting to 300ms delay.
+ * PURPOSE (plain English): Delays reacting to fast typing in search boxes until the user pauses briefly, preventing unnecessary API requests on every keystroke.
+ * TECHNICAL NOTES: Generic React hook returning a debounced copy of `value` after `delayMs` (default 250ms).
  */
 
 import { useEffect, useState } from 'react';
 
 /**
- * Returns a debounced copy of `value` that only updates after `delayMs` of inactivity.
- * What: Schedules a timeout whenever `value` changes and cleans up previous timers.
- * Why: Prevents firing dozens of API search requests on every single keystroke.
- * Returns: Debounced value.
+ * Returns a debounced version of a rapidly changing value.
+ * What: Waits `delayMs` after the latest change before updating the returned state.
+ * Why: Keeps search filtering responsive and lag-free without flooding the backend API.
+ * Returns: Debounced value of the same type.
  */
-export function useDebounce(value, delayMs = 300) {
-  const [debounced, setDebounced] = useState(value);
+export function useDebounce(value, delayMs = 250) {
+  const [debouncedValue, setDebouncedValue] = useState(value);
 
   useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delayMs);
+    const timer = setTimeout(() => {
+      setDebouncedValue(value);
+    }, delayMs);
     return () => clearTimeout(timer);
   }, [value, delayMs]);
 
-  return debounced;
+  return debouncedValue;
 }

@@ -1,29 +1,32 @@
 # LeadPulse — Multi-Lead Capture & Display Platform
 
-A centralized CRM and lead-ingestion platform that collects leads from multiple channels (website forms, Meta Lead Ads, Google Ads, WhatsApp/chatbots, QR codes, and CSV/JSON imports), normalizes and deduplicates contacts in PostgreSQL, routes leads automatically to sales reps, and streams live updates via Server-Sent Events (SSE).
+> **Project Status:** **Phases 0–9 Complete & Verified (2026-12-17)** — Production-ready full-stack CRM & real-time lead ingestion platform.
 
 ---
 
-## Project Status
+## 1. Overview & Problem Solved
 
-> **Current Milestone:** **Phases 0–6 complete & verified (2026-12-17)** — **Next: Phase 7**
+Growing teams capture leads from scattered channels — website contact forms, Meta Lead Ads, Google Lead Forms, WhatsApp/chatbots, QR codes, and event spreadsheets. Without a single intake layer, leads get duplicated across spreadsheets, phone numbers arrive in inconsistent formats, attribution/UTMs are lost, and reps miss hot inquiries because dashboards require manual refreshes.
 
-| Phase | Scope | Status |
-| --- | --- | --- |
-| Phase 0 | Monorepo skeleton, dependencies, Docker Compose, `/api/health` | Complete |
-| Phase 1 | PostgreSQL schema, `pg_trgm` indexes, migrations + 300-lead seed | Complete |
-| Phase 2 | Express core, Helmet/CORS/rate-limit, Zod validation, JWT auth & RBAC | Complete |
-| Phase 3 | API-key capture webhooks, channel adapters (Generic, Meta, Google, Chatbot/WhatsApp, QR), Sources CRUD, CSV/JSON import | Complete |
-| Phase 4 | Processing engine (name/email/E.164 normalization, deduplication window, merge audit trail, round-robin assignment) | Complete |
-| Phase 5 | SSE realtime stream (`/api/stream`), Leads CRUD/bulk/notes/CSV export, Dashboard & Analytics APIs | Complete |
-| Phase 6 | Frontend design system tokens, UI Kit, `AppShell` (`FloatingSidebar` + `TopBar`), Auth, TanStack Query, SSE hook, Login | Complete |
-| Phase 7 | Hero Dashboard UI (KPI sparklines/gauge, 12-month bar chart, source donut, recent carousel) | **Planned — Phase 7** |
-| Phase 8 | Leads Workspace (Table + Kanban + Drawer), Sources UI, Import UI, Analytics UI, Settings UI | **Planned — Phase 8** |
-| Phase 9 | Final docs polish, production Dockerfiles, end-to-end release checklist | **Planned — Phase 9** |
+**LeadPulse** solves this with one unified platform:
+- Accepts leads from any channel via authenticated webhooks (`x-api-key`) or bulk CSV/JSON upload.
+- Normalizes names, emails, and E.164 phone numbers, deduplicates repeat submissions within a configurable lookback window, and auto-assigns owners via round-robin or per-source overrides inside a single PostgreSQL transaction.
+- Broadcasts live updates via Server-Sent Events (SSE) to a frosted pastel-indigo React dashboard, searchable Table, drag-and-drop Kanban board, and channel analytics suite.
 
 ---
 
-## Architecture Overview
+## 2. Feature List
+
+- **Multi-Channel Capture Layer:** Pure payload adapters for Website/Embed Forms, Meta Lead Ads, Google Lead Form Extensions, WhatsApp/Chatbots, QR codes, and CSV/JSON bulk uploads.
+- **Transactional Processing Engine:** Name casing, email lowercasing, E.164 phone parsing (`libphonenumber-js`), conservative duplicate merging with `merged_count` and audit logs, and atomic round-robin assignment.
+- **Real-Time SSE Stream (`/api/stream`):** Instant `lead.created`, `lead.merged`, and `lead.updated` notifications with 250ms burst coalescing, live toasts, and highlight rings.
+- **Hero Dashboard:** 4 animated count-up KPI cards (bar/area sparklines + SVG semi-circle gauge), rounded-pill captured-vs-converted timeline bar chart (`Week | Month | Year`), source distribution donut with auto-generated growth insight banner, and horizontally scrollable Recent Leads carousel.
+- **Leads Workspace:** Debounced search, multi-filter toolbar (source, status, assignee, date range, sort), sortable paginated table with multi-row bulk updates, formula-safe CSV export, 5-stage drag-and-drop Kanban board (`@dnd-kit/core`) with optimistic updates + rollback, and slide-over Lead Drawer (contact links, UTMs, collapsible raw JSON payload, team notes, activity timeline).
+- **Channel, Import, Analytics & Settings Screens:** Sources CRUD + one-time API key reveal + copyable `curl`/HTML embed snippets, drag-and-drop CSV column-mapping preview + JSON batch importer with per-row error reports, pipeline funnel & channel ROI analytics, and live workspace settings (`dedup_window_days`, `default_country`).
+
+---
+
+## 3. Architecture Diagram & Data Flow
 
 ```mermaid
 flowchart LR
@@ -34,88 +37,129 @@ flowchart LR
     Engine -->|Normalize + Dedup + Assign| PG[(PostgreSQL 15)]
     Engine -->|lead.created / lead.merged| SSE[SSE Hub /api/stream]
     PG --> API[REST APIs: Leads & Dashboard]
-    SSE -->|Live Events| UI[React + Vite AppShell]
+    SSE -->|Live Events| UI[React + Vite SPA]
     API --> UI
 ```
 
----
-
-## Tech Stack
-
-- **Frontend:** React 19 (Vite), Tailwind CSS v3, React Router v7, TanStack Query v5, Recharts, Framer Motion, lucide-react, react-hook-form + Zod, dnd-kit
-- **Backend:** Node.js 20+ (ES Modules), Express 4, `pg`, `node-pg-migrate`, `zod`, `jsonwebtoken`, `bcrypt`, `helmet`, `cors`, `express-rate-limit`, `pino`, `multer`, `csv-parse`, `libphonenumber-js`
-- **Database:** PostgreSQL 15 (`pg_trgm` extension for fast search)
-- **Tooling:** Vitest, Supertest, Testing Library, ESLint, Prettier, Docker Compose
+Backend layers strictly follow `routes -> controllers -> services -> repositories -> db/pool.js` (no SQL in controllers or services). See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full sequence diagram and frontend performance details.
 
 ---
 
-## Prerequisites
+## 4. Tech Stack
 
-- **Node.js `>= 20`** (see `.nvmrc`) and npm `>= 10`
-- **Docker Desktop** (on Windows, WSL2 backend recommended) **or** local PostgreSQL 15+
+- **Frontend:** React 19 (Vite 7), Tailwind CSS v3, React Router v7, TanStack Query v5, Recharts, `@dnd-kit/core`, Framer Motion, `lucide-react`, `react-hook-form` + Zod, `date-fns`, `clsx`
+- **Backend:** Node.js 20+ (ES Modules), Express 4, `pg`, `node-pg-migrate`, `zod`, `jsonwebtoken`, `bcrypt`, `helmet`, `cors`, `express-rate-limit`, `pino` / `pino-http`, `multer`, `csv-parse`, `libphonenumber-js`
+- **Database:** PostgreSQL 15 (`pg_trgm` trigram GIN search indexes)
+- **Tooling & Deployment:** Vitest, Supertest, Testing Library, ESLint, Prettier, Docker Compose, Nginx
 
 ---
 
-## Quick Start (Windows PowerShell)
+## 5. Folder Structure Explained
+
+```text
+CRM-Leads-Handling/
+├── docker-compose.yml            # Local PostgreSQL 15 container
+├── docker-compose.prod.yml       # Full production stack (Postgres + API + Nginx)
+├── package.json                  # Cross-platform root scripts (dev, lint, test, smoke, db:*)
+├── scripts/
+│   ├── run-workspaces.js         # Cross-platform task runner (Windows PowerShell + Unix)
+│   └── smoke-test.js             # End-to-end live API + dedup + SSE + import verification
+├── examples/
+│   ├── embed-form.html           # Standalone embeddable HTML capture form demo
+│   ├── sample-leads.csv          # Sample CSV (valid leads + duplicate merge + error row)
+│   └── sample-leads.json         # Sample JSON batch (valid leads + phone dedup + error row)
+├── docs/
+│   ├── ARCHITECTURE.md           # System diagrams, layering rules, and perf design
+│   ├── API.md                    # Complete REST & SSE endpoint reference
+│   ├── DATABASE.md               # Schema, indexes, and Mermaid ERD
+│   ├── DESIGN_SYSTEM.md          # Color tokens, typography, and UI kit usage
+│   ├── DECISIONS.md              # Engineering decisions log
+│   └── GLOSSARY.md               # Plain-English glossary
+├── server/
+│   ├── Dockerfile                # Production Node 20 Alpine API image
+│   ├── migrations/               # Reversible SQL migrations (001_init_schema.sql)
+│   ├── seeds/                    # Demo seed (4 users, 5 sources, 300 leads)
+│   ├── src/
+│   │   ├── adapters/             # Pure channel payload mappers (generic, meta, google, chatbot, qr, csv)
+│   │   ├── config/               # Env parsing & domain constants
+│   │   ├── controllers/          # Thin HTTP request/response handlers
+│   │   ├── db/                   # PostgreSQL pool & transaction helper
+│   │   ├── middleware/           # JWT auth, RBAC, x-api-key, Zod validate, rateLimit, errorHandler
+│   │   ├── realtime/             # SSE subscriber hub with heartbeats
+│   │   ├── repositories/         # Parameterized SQL queries
+│   │   ├── routes/               # Express routers per resource
+│   │   ├── services/             # Processing engine, leads, dashboard, import, sources, notifications
+│   │   ├── utils/                # Normalizers, API key hashing, logger, error classes
+│   │   └── validators/           # Zod request schemas
+│   └── tests/                    # Vitest + Supertest unit & integration tests (25 tests)
+└── client/
+    ├── Dockerfile                # Multi-stage Vite build + Nginx 1.27 Alpine runtime
+    ├── nginx.conf                # SPA routing + /api proxy + unbuffered SSE proxy
+    └── src/
+        ├── api/                  # Fetch wrapper, CSV export helper, AuthProvider
+        ├── hooks/                # useLeadStream (SSE with 250ms coalescing), useDebounce
+        ├── components/
+        │   ├── ui/               # Card, Button, Badge, Segmented, Avatar, Skeleton, Toast, Drawer, Input, EmptyState
+        │   ├── layout/           # AppShell, FloatingSidebar, TopBar
+        │   ├── dashboard/        # KpiCard, LeadsBarChart, SourceDonut, InsightBanner, RecentLeadsCarousel
+        │   └── leads/            # Filters, LeadsTable, KanbanBoard, LeadDrawer
+        ├── pages/                # Login, Dashboard, Leads, Sources, Import, Analytics, Settings
+        └── styles/               # Tailwind globals & JS design tokens
+```
+
+---
+
+## 6. Prerequisites
+
+- **Node.js `>= 20`** (see `.nvmrc`) and **npm `>= 10`**
+- **Docker Desktop** (WSL2 backend recommended on Windows) **or** local **PostgreSQL 15+**
+
+---
+
+## 7. Quick Start (≤ 6 Commands)
+
+### Windows PowerShell (with Docker)
 
 ```powershell
-git clone https://github.com/Sanyam-Gehlot-EnerSpace/CRM-Leads-Handling.git
-cd CRM-Leads-Handling
-
-# 1. Create environment files
-copy server\.env.example server\.env
-copy client\.env.example client\.env
-
-# 2. Start PostgreSQL 15
+copy server\.env.example server\.env; copy client\.env.example client\.env
 docker compose up -d
-
-# 3. Install dependencies across root, server, and client
 npm install
 npm run install:all
-
-# 4. Run database migrations & seed 300 realistic demo leads
-npm run db:migrate
-npm run db:seed
-
-# 5. Start API (:4000) and Frontend (:5173)
+npm run db:migrate; npm run db:seed
 npm run dev
 ```
 
-### Quick Start (macOS / Linux)
+#### Alternative: Local PostgreSQL 15 on Windows (without Docker)
+
+If Docker Desktop is not installed, install PostgreSQL 15 (`winget install --id PostgreSQL.PostgreSQL.15 -e`) and create the default role and database matching `server/.env`:
+
+```powershell
+& "C:\Program Files\PostgreSQL\15\bin\psql.exe" -U postgres -h localhost -p 5432 `
+  -c "CREATE ROLE leaduser WITH SUPERUSER LOGIN PASSWORD 'leadpass';" `
+  -c "CREATE DATABASE lead_platform OWNER leaduser;"
+```
+
+Then run `npm install`, `npm run install:all`, `npm run db:migrate`, `npm run db:seed`, and `npm run dev`.
+
+### macOS / Linux
 
 ```bash
-cp server/.env.example server/.env
-cp client/.env.example client/.env
+cp server/.env.example server/.env && cp client/.env.example client/.env
 docker compose up -d
 npm install && npm run install:all
 npm run db:migrate && npm run db:seed
 npm run dev
 ```
 
----
-
-## Local URLs & Default Dev Credentials
-
-- **Frontend UI:** http://localhost:5173 (redirects to `/login` when signed out; renders `AppShell` when signed in)
-- **Backend API:** http://localhost:4000/api (health check: `GET /api/health`)
-- **PostgreSQL:** `localhost:5432` (DB: `lead_platform`, user: `leaduser`, password: `leadpass`)
-
-**Seeded Demo Users (dev only — password `Password123!` for all):**
-- Admin: `admin@leadpulse.io`
-- Manager: `manager@leadpulse.io`
-- Agent: `liam@leadpulse.io`
-- Agent: `maya@leadpulse.io`
-
-**Seeded Source API Keys (dev only):**
-- `website-form`: `lp_demo_website_key_001`
-- `meta-lead-ads`: `lp_demo_meta_key_002`
-- `google-lead-ads`: `lp_demo_google_key_003`
-- `whatsapp-bot`: `lp_demo_whatsapp_key_004`
-- `landing-qr`: `lp_demo_qr_key_005`
+**Local URLs & Default Demo Credentials (dev only):**
+- **Frontend UI:** http://localhost:5173
+- **Backend API:** http://localhost:4000/api (health: `GET /api/health`)
+- **Demo Users** (password `Password123!` for all): `admin@leadpulse.io` (Admin), `manager@leadpulse.io` (Manager), `liam@leadpulse.io` (Agent), `maya@leadpulse.io` (Agent)
+- **Demo Source API Keys:** `website-form` (`lp_demo_website_key_001`), `meta-lead-ads` (`lp_demo_meta_key_002`), `google-lead-ads` (`lp_demo_google_key_003`), `whatsapp-bot` (`lp_demo_whatsapp_key_004`), `landing-qr` (`lp_demo_qr_key_005`)
 
 ---
 
-## Environment Variables
+## 8. Environment Variables
 
 ### `server/.env`
 
@@ -124,45 +168,174 @@ npm run dev
 | `PORT` | `4000` | Express HTTP port |
 | `NODE_ENV` | `development` | Environment mode (`development`, `test`, `production`) |
 | `DATABASE_URL` | `postgres://leaduser:leadpass@localhost:5432/lead_platform` | PostgreSQL connection URI |
-| `JWT_SECRET` | `dev-super-secret-...` | Secret used to sign/verify JWT tokens |
-| `JWT_EXPIRES_IN` | `7d` | Token lifetime |
+| `JWT_SECRET` | `dev-super-secret-...` | Secret used to sign/verify JWT tokens (must be rotated in production) |
+| `JWT_EXPIRES_IN` | `7d` | JWT session lifetime |
 | `CORS_ORIGIN` | `http://localhost:5173` | Allowed frontend origin(s), comma-separated |
 | `DEDUP_WINDOW_DAYS` | `30` | Default lookback window (days) for duplicate lead merging |
-| `DEFAULT_COUNTRY` | `US` | Default ISO country code for phone parsing |
+| `DEFAULT_COUNTRY` | `US` | Default ISO-2 country code for phone parsing |
 | `LOG_LEVEL` | `info` | Pino logger threshold |
 
 ### `client/.env`
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `VITE_API_BASE_URL` | `http://localhost:4000/api` | Backend REST + SSE base URL |
+| `VITE_API_BASE_URL` | `http://localhost:4000/api` | Backend REST + SSE base URL (use `/api` behind Nginx in production) |
 
 ---
 
-## Testing & Verification Scripts
+## 9. Database Schema & ERD
+
+```mermaid
+erDiagram
+    users ||--o{ leads : "assigned_to"
+    users ||--o{ sources : "default_assignee_id"
+    users ||--o{ lead_activities : "actor_id"
+    users ||--o{ lead_notes : "author_id"
+    sources ||--o{ leads : "source_id"
+    leads ||--o{ lead_activities : "lead_id"
+    leads ||--o{ lead_notes : "lead_id"
+    sources ||--o{ import_jobs : "source_id"
+```
+
+Tables: `users`, `workspace_settings` (singleton row `id = 1`), `sources`, `leads`, `lead_activities`, `lead_notes`, and `import_jobs`, indexed with B-tree and `pg_trgm` GIN indexes. Full column definitions live in [`docs/DATABASE.md`](docs/DATABASE.md).
+
+---
+
+## 10. API Reference (Quick `curl` Examples)
+
+Full endpoint catalog: [`docs/API.md`](docs/API.md).
+
+```bash
+# 1. Health check
+curl -s http://localhost:4000/api/health
+
+# 2. Sign in and retrieve JWT
+curl -s -X POST http://localhost:4000/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"admin@leadpulse.io","password":"Password123!"}'
+
+# 3. Capture a lead via Website Form webhook
+curl -s -X POST http://localhost:4000/api/capture/website-form \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: lp_demo_website_key_001" \
+  -d '{"full_name":"Alex Morgan","email":"alex@company.com","phone":"+14155550199","message":"Requesting demo"}'
+
+# 4. Query paginated/filtered leads
+curl -s "http://localhost:4000/api/leads?page=1&limit=10&status=new" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+
+# 5. Subscribe to real-time SSE stream
+curl -N "http://localhost:4000/api/stream?token=YOUR_TOKEN"
+```
+
+---
+
+## 11. How to Connect Each Lead Channel
+
+1. **Website / Embed Form:** Create a `form` or `landing` source in **Sources**, copy the generated API key and HTML snippet (or open [`examples/embed-form.html`](examples/embed-form.html)), and POST JSON to `/api/capture/:sourceKey` with header `x-api-key`.
+2. **Meta Lead Ads:** Create a `meta` source and point your Meta webhook/Zapier relay to `POST /api/capture/meta` with `x-api-key`. The adapter parses both Graph `entry[].changes[].value.field_data` and flat `field_data` arrays.
+3. **Google Ads Lead Form Extension:** Create a `google` source and send Google's `user_column_data` payload to `POST /api/capture/google` with `x-api-key`.
+4. **WhatsApp / Chatbot & QR Forms:** Create a `whatsapp`, `chatbot`, or `qr` source and POST to `/api/capture/:sourceKey`. The chatbot adapter handles WhatsApp Cloud API `contacts`/`messages` payloads as well as flat chatbot JSON.
+5. **CSV / JSON Bulk Import:** Open the **Import** page in the app, drag-and-drop a `.csv` file (try [`examples/sample-leads.csv`](examples/sample-leads.csv)) to preview & adjust column mappings, or paste/upload a JSON array (try [`examples/sample-leads.json`](examples/sample-leads.json)) to run deduplicated batch imports with per-row error reporting.
+
+---
+
+## 12. How to Extend LeadPulse
+
+- **Add a new lead field:** Add a column in a new SQL migration (`server/migrations/002_*.sql`), include it in `leadRepository.js` (`insertLead` / `mergeIntoLead` / `updateLeadFields`), add Zod validation in `leadValidator.js`, and display it in `LeadDrawer.jsx`.
+- **Add a pipeline status:** Extend the PostgreSQL `lead_status` enum via migration, add it to `LEAD_STATUSES` in `server/src/config/constants.js`, add badge tokens in `client/src/styles/tokens.js` (`STATUS_META`), and include it in `PIPELINE_STAGES` in `KanbanBoard.jsx`.
+- **Add a new capture channel:** Create a pure mapper in `server/src/adapters/<channel>Adapter.js`, register it in `server/src/adapters/index.js`, and add a unit test fixture in `server/tests/adapters.test.js`.
+- **Add a Dashboard KPI:** Extend `fetchKpiAggregates()` in `server/src/repositories/dashboardRepository.js`, format it in `dashboardService.js`, and render a new `<KpiCard />` in `client/src/pages/DashboardPage.jsx`.
+
+---
+
+## 13. UI Design System Summary
+
+LeadPulse uses a frosted pastel-and-indigo visual language defined in `client/tailwind.config.js` and `client/src/styles/tokens.js`:
+- **Palette:** `indigoPrimary` `#3B3F9E`, `accentGreen` `#8FD18A`, `lavender` `#B9BDF7`, `skyBlue` `#8CC4F8`, `peach` `#F7C98B`, `trackGrey` `#E8EAF2`, `surface` `#F3F5FC`, `ink` `#1E2140`, `muted` `#8A8FA8`.
+- **Geometry & Typography:** `Plus Jakarta Sans` / `Inter`, `30px` outer glass panel radius (`rounded-panel`), `22px` card radius (`rounded-card`), soft elevation shadows (`shadow-soft`, `shadow-card`, `shadow-pill`), and reduced-motion support across all animations.
+- Full component reference: [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md).
+
+---
+
+## 14. Testing
 
 ```powershell
-# Lint server + client
+# Lint server + client (0 errors, 0 warnings)
 npm run lint
 
-# Run unit & integration tests (server: 25 tests, client: 5 tests)
+# Run unit & integration tests (server: 25 tests, client: 20 tests = 45 total)
 npm test
 
-# Production build check for frontend
+# Verify optimized production bundle (code-split, 0 chunk warnings)
 npm --prefix client run build
 
-# End-to-end smoke test (requires `npm run dev` running in another terminal)
+# End-to-end live smoke test (with `npm run dev` running in another terminal)
 npm run smoke
 ```
 
 ---
 
-## Additional Documentation
+## 15. Deployment (Production Docker)
 
-- [`HANDOFF.md`](HANDOFF.md) — Step-by-step team handoff & Phase 7 starter checklist
-- [`PLAN.md`](PLAN.md) — Full phased roadmap & verified progress tracker
-- [`docs/API.md`](docs/API.md) — Complete REST & SSE endpoint reference with `curl` examples
-- [`docs/DATABASE.md`](docs/DATABASE.md) — PostgreSQL schema & Mermaid ERD
-- [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) — Color tokens, typography, and UI kit reference
-- [`docs/DECISIONS.md`](docs/DECISIONS.md) — Engineering decisions log
-- [`examples/embed-form.html`](examples/embed-form.html) — Standalone embeddable HTML capture form demo
+LeadPulse ships with multi-stage Dockerfiles (`server/Dockerfile`, `client/Dockerfile` with `client/nginx.conf`) and `docker-compose.prod.yml`.
+
+```bash
+# 1. Set required production secrets in your shell or .env
+export POSTGRES_PASSWORD="strong-db-password"
+export JWT_SECRET="replace-with-a-64-char-random-secret"
+export CORS_ORIGIN="https://crm.yourdomain.com"
+
+# 2. Build and start PostgreSQL, Express API, and Nginx frontend (:8080)
+docker compose -f docker-compose.prod.yml up -d --build
+
+# 3. Run SQL migrations inside the server container
+docker compose -f docker-compose.prod.yml exec server npm run db:migrate
+```
+
+Nginx proxies `/api/` to the `server` container and disables proxy buffering on `/api/stream` so live SSE events stream without delay.
+
+---
+
+## 16. Troubleshooting & FAQ
+
+- **Database connection refused (`ECONNREFUSED 127.0.0.1:5432`):** Ensure PostgreSQL is running (`docker compose up -d` or local PostgreSQL 15 Windows service) and `server/.env` matches your credentials.
+- **`npm` 11 `allow-scripts` notice on `bcrypt` / `esbuild`:** If native bindings fail to load on Windows with npm 11+, run `npm approve-scripts` inside `server/` or `client/`.
+- **Live SSE shows "Syncing" instead of "Live":** Verify the API server is running on `:4000`, `CORS_ORIGIN` includes `http://localhost:5173`, and if behind a reverse proxy, ensure response buffering is disabled on `/api/stream`.
+- **Duplicate lead didn't merge:** Check `Settings -> Deduplication Window (Days)` (default 30 days) and verify either `email_normalized` or `phone_e164` matched within that window.
+
+---
+
+## 17. Roadmap
+
+All planned core milestones (**Phases 0–9**) are complete. Future enhancements tracked in [`PLAN.md`](PLAN.md):
+- Outbound email / SMS / WhatsApp notification providers (Resend, Twilio)
+- SLA countdown timers & automated lead scoring
+- Multi-tenant workspaces & granular role-based field permissions
+- Native Zapier / Make integrations and scheduled audit exports
+
+---
+
+## 18. Contributing
+
+1. Follow the existing layering (`routes -> controllers -> services -> repositories`) and include the standard `FILE / PURPOSE (plain English) / TECHNICAL NOTES` header block plus JSDoc comments (`What`, `Why`, `Returns`) on every new file and function.
+2. Run `npm run lint`, `npm test`, and `npm --prefix client run build` before opening a pull request.
+3. Use Conventional Commits (`feat(client): ...`, `fix(server): ...`, `docs: ...`).
+
+---
+
+## 19. Glossary for Non-Technical Readers
+
+- **Lead:** A prospective customer who submitted an inquiry through any connected channel.
+- **Deduplication (Dedup):** Automatically merging repeat submissions from the same email or phone number instead of creating duplicate cards.
+- **E.164:** International phone number format (e.g., `+14155550199`) used for reliable matching.
+- **SSE (Server-Sent Events):** Live push connection from the server so new leads appear instantly without reloading the page.
+- **Kanban Board:** Visual pipeline columns (`New → Contacted → Qualified → Converted / Lost`) where reps drag leads forward.
+
+Full glossary: [`docs/GLOSSARY.md`](docs/GLOSSARY.md).
+
+---
+
+## 20. License
+
+MIT License — free to use, modify, and distribute with attribution.

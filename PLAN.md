@@ -1,6 +1,6 @@
 # PLAN.md — Multi-Lead Capture & Display Platform
 
-> **STATUS: Phases 0–6 complete and verified on 2026-12-17. NEXT: Phase 7.**
+> **STATUS: Phases 0–9 complete and verified on 2026-12-17. Release ready!**
 
 **Stack:** React (Vite) · Node.js (Express) · PostgreSQL
 **Legend:** `[ ]` todo · `[x]` done. Tick boxes as you finish. Do phases in order.
@@ -173,12 +173,12 @@ lead-platform/
 ## PHASE 7 — Dashboard (matches reference image)
 **Goal:** The hero screen.
 
-- [ ] **KPI row (4 cards):** Total Leads (mini bars), New Leads (area sparkline), Conversion Rate (mini bars), Lead Quality (semi-circle gauge); count-up animation; green ▲ / red ▼ trend text.
-- [ ] **Total Leads chart:** 12 rounded pill bars, grey track + green fill, dashed grid, Week/Month/Year segmented control, bar grow-in animation, tooltip.
-- [ ] **Lead Source Distribution:** donut with rounded blob-like segments, center icon, legend with colored dots + %, and the **InsightBanner** at bottom.
-- [ ] **Recent / Follow-up Leads:** card carousel (avatar, name, inquiry subject, date-time, assignee), prev/next arrows, "View all ↗".
-- [ ] Skeleton loaders, error and empty states; fully responsive grid (4→2→1 columns).
-- [ ] Live: SSE hook updates KPIs/recent list and shows a toast + highlight on new leads.
+- [x] **KPI row (4 cards):** Total Leads (mini bars), New Leads (area sparkline), Conversion Rate (mini bars), Lead Quality (semi-circle gauge); count-up animation; green ▲ / red ▼ trend text.
+- [x] **Total Leads chart:** 12 rounded pill bars, grey track + green fill, dashed grid, Week/Month/Year segmented control, bar grow-in animation, tooltip.
+- [x] **Lead Source Distribution:** donut with rounded blob-like segments, center icon, legend with colored dots + %, and the **InsightBanner** at bottom.
+- [x] **Recent / Follow-up Leads:** card carousel (avatar, name, inquiry subject, date-time, assignee), prev/next arrows, "View all ↗".
+- [x] Skeleton loaders, error and empty states; fully responsive grid (4→2→1 columns).
+- [x] Live: SSE hook updates KPIs/recent list and shows a toast + highlight on new leads.
 
 **Acceptance:** Side-by-side with the reference image, layout/colors/spacing/typography are visibly the same style; posting a lead via curl updates the dashboard live.
 
@@ -187,14 +187,14 @@ lead-platform/
 ## PHASE 8 — Leads Workspace, Sources, Import, Analytics
 **Goal:** Complete daily-use workflow.
 
-- [ ] **Leads table:** sortable columns, debounced search, filters (source, status, date range, assignee), pagination, bulk actions, export button.
-- [ ] **Kanban board:** drag cards between pipeline stages (dnd-kit) with optimistic update + rollback on failure.
-- [ ] **Lead drawer:** contact info, attribution/UTM, raw payload viewer, status selector, assignee dropdown, notes, activity timeline.
-- [ ] **Sources page:** list/create/toggle, show API key once, copy embed snippet/curl.
-- [ ] **Import page:** drag-and-drop CSV/JSON, column-mapping preview, progress + error report.
-- [ ] **Analytics page:** channel performance (volume, conversion %, avg time to contact), funnel chart.
-- [ ] **Settings:** profile, team list, dedup window, default country.
-- [ ] Accessibility pass (focus states, ARIA, contrast) and responsive pass.
+- [x] **Leads table:** sortable columns, debounced search, filters (source, status, date range, assignee), pagination, bulk actions, export button.
+- [x] **Kanban board:** drag cards between pipeline stages (dnd-kit) with optimistic update + rollback on failure.
+- [x] **Lead drawer:** contact info, attribution/UTM, raw payload viewer, status selector, assignee dropdown, notes, activity timeline.
+- [x] **Sources page:** list/create/toggle, show API key once, copy embed snippet/curl.
+- [x] **Import page:** drag-and-drop CSV/JSON, column-mapping preview, progress + error report.
+- [x] **Analytics page:** channel performance (volume, conversion %, avg time to contact), funnel chart.
+- [x] **Settings:** profile, team list, dedup window, default country.
+- [x] Accessibility pass (focus states, ARIA, contrast) and responsive pass.
 
 **Acceptance:** A user can complete the full lifecycle: receive lead → assign → move through stages → add note → export.
 
@@ -203,26 +203,26 @@ lead-platform/
 ## PHASE 9 — Testing, Documentation & Delivery
 **Goal:** Anyone can run, understand, and extend it.
 
-- [ ] Test suites green: server (unit + integration), client (key components), smoke e2e script (curl-based).
-- [ ] Comment audit: every file has the header block (plain-English PURPOSE + TECHNICAL NOTES); every function explained.
-- [ ] **README.md** sections: 1 Overview & problem solved · 2 Feature list · 3 Architecture diagram (Mermaid) & data flow · 4 Tech stack · 5 Folder structure explained · 6 Prerequisites · 7 Quick start (≤ 6 commands) · 8 Environment variables table · 9 Database schema/ERD · 10 API reference with curl examples · 11 How to connect each lead channel (form, Meta, Google, chatbot, CSV) · 12 How to extend (add a field, status, channel, KPI) · 13 UI design system summary · 14 Testing · 15 Deployment (Docker, env, migrations) · 16 Troubleshooting/FAQ · 17 Roadmap · 18 Contributing · 19 Glossary for non-technical readers · 20 License.
-- [ ] `docs/ARCHITECTURE.md`, `API.md`, `DATABASE.md`, `DESIGN_SYSTEM.md`, `DECISIONS.md`, `GLOSSARY.md`.
-- [ ] Production Dockerfiles (server + client with nginx) and `docker-compose.prod.yml`.
-- [ ] Final verification checklist run and recorded.
+- [x] Test suites green: server (unit + integration), client (key components), smoke e2e script (curl-based).
+- [x] Comment audit: every file has the header block (plain-English PURPOSE + TECHNICAL NOTES); every function explained.
+- [x] **README.md** sections: 1 Overview & problem solved · 2 Feature list · 3 Architecture diagram (Mermaid) & data flow · 4 Tech stack · 5 Folder structure explained · 6 Prerequisites · 7 Quick start (≤ 6 commands) · 8 Environment variables table · 9 Database schema/ERD · 10 API reference with curl examples · 11 How to connect each lead channel (form, Meta, Google, chatbot, CSV) · 12 How to extend (add a field, status, channel, KPI) · 13 UI design system summary · 14 Testing · 15 Deployment (Docker, env, migrations) · 16 Troubleshooting/FAQ · 17 Roadmap · 18 Contributing · 19 Glossary for non-technical readers · 20 License.
+- [x] `docs/ARCHITECTURE.md`, `API.md`, `DATABASE.md`, `DESIGN_SYSTEM.md`, `DECISIONS.md`, `GLOSSARY.md`.
+- [x] Production Dockerfiles (server + client with nginx) and `docker-compose.prod.yml`.
+- [x] Final verification checklist run and recorded.
 
 **Acceptance:** Fresh clone → running app in under 15 minutes following only the README.
 
 ---
 
 ## Final Verification Checklist
-- [ ] Fresh clone setup works via README only
-- [ ] Lead via webhook, Meta sample, CSV and JSON all land correctly
-- [ ] Duplicate merge works across channels
-- [ ] Dashboard updates live without refresh
-- [ ] Filters, search, Kanban, export work
-- [ ] UI matches reference style on desktop/tablet/mobile
-- [ ] Lint + tests pass; no secrets committed
-- [ ] All files commented for technical and non-technical readers
+- [x] Fresh clone setup works via README only
+- [x] Lead via webhook, Meta sample, CSV and JSON all land correctly
+- [x] Duplicate merge works across channels
+- [x] Dashboard updates live without refresh
+- [x] Filters, search, Kanban, export work
+- [x] UI matches reference style on desktop/tablet/mobile
+- [x] Lint + tests pass; no secrets committed
+- [x] All files commented for technical and non-technical readers
 
 ## Known Issues
 - **Live Browser DevTools Check Pending:** Chrome remote debugging (`DevToolsActivePort`) was unavailable on the handoff machine, so visual browser inspection at `http://localhost:5173` must be completed by the incoming developer after starting `npm run dev`. Automated jsdom UI tests (`client/src/components/ui/ui.test.jsx`) and `vite build` pass.

@@ -48,6 +48,8 @@ export function Avatar({ name = 'User', src = null, size = 'md', className = '' 
       <img
         src={src}
         alt={name}
+        loading="lazy"
+        decoding="async"
         className={clsx(
           'rounded-full object-cover bg-surface shrink-0 border border-white',
           sizes[size],
