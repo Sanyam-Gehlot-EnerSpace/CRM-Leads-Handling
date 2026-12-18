@@ -46,3 +46,20 @@ Outer backdrop gradient: `linear-gradient(135deg, #c9ccfa 0%, #dbe4fa 45%, #bfe3
 
 - Shared Framer Motion springs (`SPRING_SNAPPY`, `SPRING_GENTLE`) in `client/src/styles/motion.js` wrapped in `<MotionConfig reducedMotion="user">`.
 - `[data-theme="high-contrast"]` enforces sharp 2px borders, AAA >=7:1 contrast, zero backdrop blur, and static flat shadows across all cards and modals.
+
+## Z-Index Layer Scale & Depth Shadow Tokens
+
+Defined as CSS custom properties in `client/src/index.css` and mapped into Tailwind (`client/tailwind.config.js`):
+
+| Token | Value | Usage |
+| --- | --- | --- |
+| `--z-base` | `1` | Normal card and section flow (`Surface3D`, `Card`) |
+| `--z-sticky` | `20` | Sticky `TopBar` header & sticky sub-headers |
+| `--z-popover` | `30` | `FloatingSidebar` rail, `TopBar` account dropdown, `ScoreBadge` factor popovers |
+| `--z-drawer` | `40` | Slide-over `Drawer` backdrops & panels (`LeadDrawer`) |
+| `--z-modal` | `50` | `CommandPalette` (`Ctrl+K` / `?`), `OnboardingTour`, `WhatsNewModal` |
+| `--z-toast` | `60` | `ToastProvider` notification stack |
+
+- **Depth Elevations (`shadow-depth-1`..`shadow-depth-5`):** Bound to `--shadow-depth-1..5` (soft indigo-tinted rim-lit shadows in `light`, deep dark shadows in `dark`, and `none` in `high-contrast`).
+- **Effect-Disable Rules (`Surface3D` & CSS):** Pointer-tracked 3D perspective tilt and spotlight glare automatically disable when `theme === 'high-contrast'`, `prefers-reduced-motion` is active, or on coarse-pointer touch devices (`isTouchDevice()`). Glare overlays are always `pointer-events-none` and `aria-hidden="true"` so inner buttons stay unobstructed.
+- **Mobile Tap Targets:** Interactive controls inside `FloatingSidebar`, `TopBar`, `Segmented`, `ScoreBadge`, saved-view pills, sortable headers, task toggles, and switches enforce >= 36px touch areas on small viewports (`sm:` and below).

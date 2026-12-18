@@ -140,4 +140,59 @@ describe('Phase 6 — UI Kit & Login Shell', () => {
     expect(el.className).toContain('shadow-depth-4');
     expect(el).toHaveTextContent('Elevated content');
   });
+
+  it('keeps Surface3D glare overlay click-through and disables tilt in high-contrast theme', () => {
+    window.localStorage.setItem('leadpulse_theme', 'light');
+    const onInnerClick = vi.fn();
+    function SurfaceProbe() {
+      const { setTheme } = useTheme();
+      return (
+        <div>
+          <button type="button" onClick={() => setTheme('high-contrast')}>
+            HC Mode
+          </button>
+          <Surface3D tilt data-testid="tilt-card">
+            <button type="button" onClick={onInnerClick}>
+              Inner Action
+            </button>
+          </Surface3D>
+        </div>
+      );
+    }
+
+    render(
+      <ThemeProvider>
+        <SurfaceProbe />
+      </ThemeProvider>
+    );
+
+    const card = screen.getByTestId('tilt-card');
+    fireEvent.mouseMove(card, { clientX: 80, clientY: 40 });
+    const glareLayer = card.querySelector('.pointer-events-none[aria-hidden="true"]');
+    expect(glareLayer).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Inner Action' }));
+    expect(onInnerClick).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'HC Mode' }));
+    fireEvent.mouseMove(card, { clientX: 80, clientY: 40 });
+    expect(card.style.transform).toBe('');
+    expect(card.querySelector('.pointer-events-none[aria-hidden="true"]')).toBeNull();
+  });
+
+  it('renders ScoreBadge in readOnly mode without nested interactive button', () => {
+    render(<ScoreBadge score={72} temperature="warm" readOnly />);
+    expect(screen.getByText('72')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('applies CSS variable z-index layer token to Drawer dialog container', () => {
+    render(
+      <Drawer open={true} onClose={vi.fn()} title="Z-Index Inspector">
+        <p>Layer check</p>
+      </Drawer>
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Z-Index Inspector' });
+    expect(dialog.className).toContain('z-[var(--z-drawer)]');
+  });
 });
