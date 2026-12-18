@@ -282,7 +282,13 @@ async function runSmokeTest() {
 
   const whLogs = await apiJson('/webhooks/logs?limit=5', { headers: adminHeaders });
   assert.ok(whLogs.logs.length > 0);
-  console.log('8. Scoring, tasks, outreach, goals, PDF report & webhook logs OK');
+
+  const overdueQueue = await apiJson('/tasks?scope=overdue', { headers: adminHeaders });
+  assert.ok(typeof overdueQueue.counts?.overdue === 'number');
+
+  const dupCandidates = await apiJson('/duplicates', { headers: adminHeaders });
+  assert.ok(Array.isArray(dupCandidates.candidates));
+  console.log('8. Scoring, tasks (incl. overdue), outreach, duplicates, goals, PDF report & webhook logs OK');
 
   console.log('\nSMOKE TEST PASSED!');
 }

@@ -14,6 +14,8 @@ import {
   ChevronDown,
   ChevronRight,
   Code2,
+  Copy,
+  ExternalLink,
   GitMerge,
   Globe,
   Mail,
@@ -769,7 +771,62 @@ export const LeadDrawer = memo(function LeadDrawer({
                 placeholder="Hi {{first_name}}, thanks for reaching out via {{source}}!"
               />
 
-              <div className="flex justify-end">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={!outreachBody.trim()}
+                    onClick={async () => {
+                      const rendered = outreachBody
+                        .replace(/\{\{\s*name\s*\}\}/gi, lead.full_name || '')
+                        .replace(/\{\{\s*first_name\s*\}\}/gi, (lead.full_name || '').split(/\s+/)[0] || '')
+                        .replace(/\{\{\s*source\s*\}\}/gi, lead.source_name || 'Direct')
+                        .replace(/\{\{\s*agent\s*\}\}/gi, user?.name || 'our team');
+                      if (navigator?.clipboard?.writeText) {
+                        await navigator.clipboard.writeText(rendered).catch(() => {});
+                      }
+                      addToast({ title: 'Message copied to clipboard', tone: 'info' });
+                    }}
+                  >
+                    <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                    Copy
+                  </Button>
+                  {lead.email && (
+                    <a
+                      href={`mailto:${lead.email}?body=${encodeURIComponent(
+                        outreachBody
+                          .replace(/\{\{\s*name\s*\}\}/gi, lead.full_name || '')
+                          .replace(/\{\{\s*first_name\s*\}\}/gi, (lead.full_name || '').split(/\s+/)[0] || '')
+                          .replace(/\{\{\s*source\s*\}\}/gi, lead.source_name || 'Direct')
+                          .replace(/\{\{\s*agent\s*\}\}/gi, user?.name || 'our team')
+                      )}`}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-indigoPrimary hover:bg-indigoPrimary/10"
+                    >
+                      <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                      Mailto
+                    </a>
+                  )}
+                  {(lead.phone_e164 || lead.phone_raw) && (
+                    <a
+                      href={`https://wa.me/${String(lead.phone_e164 || lead.phone_raw).replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
+                        outreachBody
+                          .replace(/\{\{\s*name\s*\}\}/gi, lead.full_name || '')
+                          .replace(/\{\{\s*first_name\s*\}\}/gi, (lead.full_name || '').split(/\s+/)[0] || '')
+                          .replace(/\{\{\s*source\s*\}\}/gi, lead.source_name || 'Direct')
+                          .replace(/\{\{\s*agent\s*\}\}/gi, user?.name || 'our team')
+                      )}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
+                    >
+                      <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                      WhatsApp
+                    </a>
+                  )}
+                </div>
+
                 <Button
                   type="button"
                   size="sm"
@@ -783,7 +840,7 @@ export const LeadDrawer = memo(function LeadDrawer({
                   }
                 >
                   <Send className="w-3.5 h-3.5" aria-hidden="true" />
-                  {outreachMutation.isPending ? 'Sending...' : `Send via ${outreachChannel}`}
+                  {outreachMutation.isPending ? 'Sending...' : `Log & Send (${outreachChannel})`}
                 </Button>
               </div>
             </Card>
