@@ -72,3 +72,4 @@
 - **Automated Tests:** `npm test` passed **13/13** server suites (`52/52` tests) and **7/7** client suites (`27/27` tests) = **79 tests total**.
 - **Production Bundle:** `npm --prefix client run build` succeeded cleanly via Vite code-split chunks.
 - **Live End-to-End Smoke:** `npm run smoke` exited 0 (`SMOKE TEST PASSED!`) against live `http://localhost:4000/api` (8/8 checks passing).
+- **Live Browser DevTools Check (Pending Manual Check):** Automated Chrome DevTools connection was blocked on this host (`ENOENT: DevToolsActivePort`), so visual checks across Light/Dark/High Contrast themes, 60fps Lighthouse scoring, and live browser console output remain to be checked manually in Chrome at `http://localhost:5173`.
