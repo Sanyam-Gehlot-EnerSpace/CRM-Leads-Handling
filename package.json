@@ -14,12 +14,15 @@
     "format": "prettier --write \"server/src/**/*.js\" \"client/src/**/*.{js,jsx}\" \"scripts/**/*.js\"",
     "test": "node scripts/run-workspaces.js test",
     "smoke": "node scripts/smoke-test.js",
+    "ui:audit": "node scripts/ui-audit.mjs",
     "db:migrate": "npm --prefix server run db:migrate",
     "db:migrate:down": "npm --prefix server run db:migrate:down",
     "db:seed": "npm --prefix server run db:seed"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "concurrently": "^9.1.2",
+    "playwright": "^1.66.1",
     "prettier": "^3.4.2"
   }
 }

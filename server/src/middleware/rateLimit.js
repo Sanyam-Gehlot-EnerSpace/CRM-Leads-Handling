@@ -11,7 +11,7 @@ const skipInTest = () => env.nodeEnv === 'test';
 
 export const apiRateLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute window
-  max: 300,
+  max: env.nodeEnv === 'development' ? 1500 : 300,
   standardHeaders: true,
   legacyHeaders: false,
   skip: skipInTest,

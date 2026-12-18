@@ -11,6 +11,7 @@ node_modules/
 dist/
 build/
 client/dist/
+ui-audit/
 
 # Logs & coverage
 logs/
