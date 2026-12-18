@@ -79,7 +79,7 @@ export function TopBar({
   const recentNotifications = previewQuery.data?.notifications || [];
 
   return (
-    <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-4 pb-4 mb-2 backdrop-blur-md">
+    <header className="sticky top-0 z-[var(--z-sticky)] flex flex-wrap items-center justify-between gap-4 pb-4 mb-2 backdrop-blur-md">
       <div className="flex items-center gap-4">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-2xl bg-indigoPrimary text-white flex items-center justify-center shadow-sm">
@@ -154,7 +154,7 @@ export function TopBar({
           onClick={cycleTheme}
           title={`Switch theme (current: ${currentTheme.label})`}
           aria-label={`Switch theme, current theme is ${currentTheme.label}`}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/85 border border-white text-xs font-semibold text-ink shadow-xs hover:bg-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary"
+          className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-full bg-white/85 border border-white text-xs font-semibold text-ink shadow-xs hover:bg-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary"
         >
           <ThemeIcon className="w-3.5 h-3.5 text-indigoPrimary" aria-hidden="true" />
           <span className="hidden md:inline">{currentTheme.label}</span>
@@ -184,7 +184,7 @@ export function TopBar({
             <div
               role="dialog"
               aria-label="Recent notifications"
-              className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-pill border border-trackGrey/60 p-3 z-30 space-y-2"
+              className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-pill border border-trackGrey/60 p-3 z-[var(--z-popover)] space-y-2"
             >
               <div className="flex items-center justify-between px-1 pb-2 border-b border-trackGrey/60">
                 <span className="text-xs font-extrabold text-ink">
@@ -279,7 +279,7 @@ export function TopBar({
           {menuOpen && (
             <div
               role="menu"
-              className="absolute right-0 mt-2 w-52 bg-white rounded-2xl shadow-pill border border-trackGrey/60 p-2 z-30"
+              className="absolute right-0 mt-2 w-52 bg-white rounded-2xl shadow-pill border border-trackGrey/60 p-2 z-[var(--z-popover)]"
             >
               <div className="px-3 py-2 border-b border-trackGrey/60 mb-1">
                 <p className="text-xs font-bold text-ink truncate">{user?.name}</p>

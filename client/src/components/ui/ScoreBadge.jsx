@@ -38,7 +38,13 @@ const TEMP_META = {
  * Why: Helps sales reps prioritize hot leads immediately and trust how scores are calculated.
  * Returns: Interactive score badge JSX.
  */
-export function ScoreBadge({ score = 0, temperature = 'cold', breakdown = null, compact = false }) {
+export function ScoreBadge({
+  score = 0,
+  temperature = 'cold',
+  breakdown = null,
+  compact = false,
+  readOnly = false,
+}) {
   const [open, setOpen] = useState(false);
   const numericScore = Math.max(0, Math.min(100, Number(score) || 0));
   const meta = TEMP_META[temperature] || TEMP_META.cold;
@@ -48,6 +54,54 @@ export function ScoreBadge({ score = 0, temperature = 'cold', breakdown = null, 
   const circ = 2 * Math.PI * r;
   const offset = circ * (1 - numericScore / 100);
   const factors = breakdown?.factors || [];
+
+  const ringAndLabel = (
+    <>
+      <svg viewBox="0 0 28 28" className="w-4 h-4 -rotate-90 shrink-0" aria-hidden="true">
+        <circle
+          cx="14"
+          cy="14"
+          r={r}
+          fill="none"
+          stroke="currentColor"
+          strokeOpacity="0.2"
+          strokeWidth="3.5"
+        />
+        <circle
+          cx="14"
+          cy="14"
+          r={r}
+          fill="none"
+          stroke={meta.ringColor}
+          strokeWidth="3.5"
+          strokeLinecap="round"
+          strokeDasharray={circ}
+          strokeDashoffset={offset}
+        />
+      </svg>
+      <span>{numericScore}</span>
+      {!compact && (
+        <>
+          <IconComp className="w-3 h-3 shrink-0" aria-hidden="true" />
+          <span>{meta.label}</span>
+        </>
+      )}
+    </>
+  );
+
+  if (readOnly) {
+    return (
+      <span
+        aria-label={`Score ${numericScore} out of 100 (${meta.label})`}
+        className={clsx(
+          'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-bold',
+          meta.pillClass
+        )}
+      >
+        {ringAndLabel}
+      </span>
+    );
+  }
 
   return (
     <div
@@ -61,45 +115,17 @@ export function ScoreBadge({ score = 0, temperature = 'cold', breakdown = null, 
         onClick={() => factors.length > 0 && setOpen((prev) => !prev)}
         aria-label={`Score ${numericScore} out of 100 (${meta.label})`}
         className={clsx(
-          'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-bold transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary',
+          'inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 rounded-full border px-2.5 sm:px-2 py-1 sm:py-0.5 text-[11px] font-bold transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary',
           meta.pillClass
         )}
       >
-        <svg viewBox="0 0 28 28" className="w-4 h-4 -rotate-90 shrink-0" aria-hidden="true">
-          <circle
-            cx="14"
-            cy="14"
-            r={r}
-            fill="none"
-            stroke="currentColor"
-            strokeOpacity="0.2"
-            strokeWidth="3.5"
-          />
-          <circle
-            cx="14"
-            cy="14"
-            r={r}
-            fill="none"
-            stroke={meta.ringColor}
-            strokeWidth="3.5"
-            strokeLinecap="round"
-            strokeDasharray={circ}
-            strokeDashoffset={offset}
-          />
-        </svg>
-        <span>{numericScore}</span>
-        {!compact && (
-          <>
-            <IconComp className="w-3 h-3 shrink-0" aria-hidden="true" />
-            <span>{meta.label}</span>
-          </>
-        )}
+        {ringAndLabel}
       </button>
 
       {open && factors.length > 0 && (
         <div
           role="tooltip"
-          className="absolute left-0 bottom-full mb-2 w-64 bg-white rounded-2xl shadow-depth-4 border border-trackGrey/80 p-3 z-40 text-left space-y-2"
+          className="absolute left-0 bottom-full mb-2 w-64 bg-white rounded-2xl shadow-depth-4 border border-trackGrey/80 p-3 z-[var(--z-popover)] text-left space-y-2"
         >
           <div className="flex items-center justify-between text-xs font-extrabold text-ink border-b border-trackGrey/60 pb-1.5">
             <span>Why this score?</span>

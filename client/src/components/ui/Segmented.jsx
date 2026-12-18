@@ -31,7 +31,7 @@ export function Segmented({ options, value, onChange, className = '' }) {
             aria-selected={active}
             onClick={() => onChange(opt.value)}
             className={clsx(
-              'px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary',
+              'min-h-[36px] sm:min-h-0 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary',
               active
                 ? 'bg-indigoPrimary text-white shadow-sm'
                 : 'text-muted hover:text-ink'

@@ -467,14 +467,19 @@ export function TasksPage() {
                             patch: { status: isDone ? 'pending' : 'completed' },
                           })
                         }
-                        className={clsx(
-                          'mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary',
-                          isDone
-                            ? 'bg-emerald-500 border-emerald-500 text-white'
-                            : 'border-trackGrey hover:border-indigoPrimary bg-surface'
-                        )}
+                        className="w-9 h-9 -m-2 sm:m-0 sm:w-6 sm:h-6 inline-flex items-center justify-center rounded-full shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary"
                       >
-                        {isDone && <Check className="w-3 h-3" aria-hidden="true" />}
+                        <span
+                          aria-hidden="true"
+                          className={clsx(
+                            'w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors',
+                            isDone
+                              ? 'bg-emerald-500 border-emerald-500 text-white'
+                              : 'border-trackGrey hover:border-indigoPrimary bg-surface'
+                          )}
+                        >
+                          {isDone && <Check className="w-3 h-3" aria-hidden="true" />}
+                        </span>
                       </button>
 
                       <div className="min-w-0 space-y-1">

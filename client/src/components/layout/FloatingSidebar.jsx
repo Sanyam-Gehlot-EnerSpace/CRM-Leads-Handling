@@ -258,7 +258,7 @@ export function FloatingSidebar({ unreadCount = 0, onClearUnread }) {
       {/* Mobile / Tablet Bottom Floating Bar */}
       <nav
         aria-label="Mobile Navigation"
-        className="lg:hidden fixed bottom-3 left-3 right-3 z-30 bg-white/95 backdrop-blur-md rounded-full shadow-pill border border-white px-3 py-2 flex items-center justify-around"
+        className="lg:hidden fixed bottom-3 left-3 right-3 z-[var(--z-popover)] bg-white/95 backdrop-blur-md rounded-full shadow-pill border border-white px-2.5 py-1.5 flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none]"
       >
         {visibleItems.map((item) => {
           const Icon = item.icon;
@@ -270,7 +270,7 @@ export function FloatingSidebar({ unreadCount = 0, onClearUnread }) {
               aria-label={item.label}
               aria-current={active ? 'page' : undefined}
               className={clsx(
-                'w-9 h-9 rounded-full flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary',
+                'w-10 h-10 shrink-0 rounded-full flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary',
                 active ? 'bg-indigoPrimary text-white' : 'text-muted'
               )}
             >
@@ -283,7 +283,7 @@ export function FloatingSidebar({ unreadCount = 0, onClearUnread }) {
           aria-label="Settings"
           aria-current={location.pathname === '/settings' ? 'page' : undefined}
           className={clsx(
-            'w-9 h-9 rounded-full flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary',
+            'w-10 h-10 shrink-0 rounded-full flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary',
             location.pathname === '/settings' ? 'bg-indigoPrimary text-white' : 'text-muted'
           )}
         >

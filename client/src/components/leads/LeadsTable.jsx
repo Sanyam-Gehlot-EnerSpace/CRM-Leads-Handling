@@ -46,7 +46,7 @@ function SortHeader({ label, activeDir, onClick }) {
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-muted hover:text-indigoPrimary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary rounded"
+      className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-0 py-1.5 sm:py-0 text-[11px] font-bold uppercase tracking-wider text-muted hover:text-indigoPrimary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary rounded"
     >
       <span>{label}</span>
       {activeDir === 'asc' ? (

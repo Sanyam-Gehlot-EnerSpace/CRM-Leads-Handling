@@ -194,7 +194,7 @@ export const KpiCard = memo(function KpiCard({
             <span
               className={clsx(
                 'inline-flex items-center gap-0.5',
-                isPositive ? 'text-emerald-600' : 'text-rose-500'
+                isPositive ? 'text-emerald-700' : 'text-rose-600'
               )}
             >
               <span aria-hidden="true">{isPositive ? '▲' : '▼'}</span>
@@ -207,7 +207,13 @@ export const KpiCard = memo(function KpiCard({
         {variant === 'bars' && (
           <div className="w-[92px] h-[52px] shrink-0">
             <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-              <BarChart data={series} margin={{ top: 4, right: 0, bottom: 0, left: 0 }} barCategoryGap="24%">
+              <BarChart
+                data={series}
+                accessibilityLayer={false}
+                title={`${title} sparkline`}
+                margin={{ top: 4, right: 0, bottom: 0, left: 0 }}
+                barCategoryGap="24%"
+              >
                 <Tooltip
                   cursor={{ fill: 'rgba(185, 189, 247, 0.16)' }}
                   content={<SparkTooltip suffix={suffix} />}
@@ -234,7 +240,12 @@ export const KpiCard = memo(function KpiCard({
         {variant === 'area' && (
           <div className="w-[96px] h-[52px] shrink-0">
             <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-              <AreaChart data={series} margin={{ top: 4, right: 2, bottom: 0, left: 2 }}>
+              <AreaChart
+                data={series}
+                accessibilityLayer={false}
+                title={`${title} sparkline`}
+                margin={{ top: 4, right: 2, bottom: 0, left: 2 }}
+              >
                 <defs>
                   <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor={accentColor} stopOpacity={0.38} />

@@ -321,7 +321,7 @@ export function SettingsPage() {
             role="switch"
             aria-checked={largeFont}
             onClick={toggleLargeFont}
-            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface border border-trackGrey text-xs font-semibold text-ink hover:border-indigoPrimary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary"
+            className="inline-flex items-center gap-2 min-h-[36px] px-3.5 py-2 rounded-full bg-surface border border-trackGrey text-xs font-semibold text-ink hover:border-indigoPrimary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary"
           >
             <Type className="w-3.5 h-3.5 text-indigoPrimary" aria-hidden="true" />
             <span>Larger Text: {largeFont ? 'On' : 'Off'}</span>

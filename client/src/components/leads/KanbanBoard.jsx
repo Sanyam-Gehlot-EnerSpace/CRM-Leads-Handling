@@ -64,6 +64,7 @@ function KanbanCardContent({ lead, highlighted = false, dragging = false }) {
         <div className="flex items-center gap-1 shrink-0">
           <ScoreBadge
             compact
+            readOnly
             score={lead.score ?? 0}
             temperature={lead.temperature || 'cold'}
             breakdown={lead.score_breakdown}
@@ -167,7 +168,7 @@ const PipelineColumn = memo(function PipelineColumn({
       <header className="flex items-center justify-between gap-2 px-1 pb-3">
         <div className="flex items-center gap-2">
           <span className={clsx('w-2.5 h-2.5 rounded-full', meta.dot)} aria-hidden="true" />
-          <h3 className="text-xs font-extrabold text-ink uppercase tracking-wide">
+          <h3 className="text-xs font-extrabold text-ink uppercase tracking-wide [data-theme=high-contrast]_&:bg-black [data-theme=high-contrast]_&:px-1.5 [data-theme=high-contrast]_&:rounded">
             {meta.label}
           </h3>
         </div>

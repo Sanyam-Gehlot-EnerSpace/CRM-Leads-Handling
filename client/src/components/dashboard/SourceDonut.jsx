@@ -101,7 +101,7 @@ export const SourceDonut = memo(function SourceDonut({
         <div className="flex flex-col sm:flex-row items-center gap-4">
           <div className="relative w-[164px] h-[164px] shrink-0">
             <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-              <PieChart>
+              <PieChart accessibilityLayer={false} title="Lead source distribution donut chart">
                 <Tooltip content={<DonutTooltip />} />
                 <Pie
                   data={activeSlices}
@@ -118,7 +118,11 @@ export const SourceDonut = memo(function SourceDonut({
                   animationDuration={450}
                 >
                   {activeSlices.map((entry) => (
-                    <Cell key={entry.id || entry.key} fill={entry.color} />
+                    <Cell
+                      key={entry.id || entry.key}
+                      fill={entry.color}
+                      aria-label={`${entry.label || entry.name || 'Source'}: ${entry.count}`}
+                    />
                   ))}
                 </Pie>
               </PieChart>

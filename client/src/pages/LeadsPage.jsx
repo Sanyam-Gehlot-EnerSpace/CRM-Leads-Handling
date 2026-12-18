@@ -383,12 +383,12 @@ export function LeadsPage() {
             {savedViews.map((sv) => (
               <div
                 key={sv.id}
-                className="inline-flex items-center rounded-full bg-white/90 border border-trackGrey/70 pl-3 pr-1.5 py-1 text-xs font-semibold text-ink shadow-depth-1"
+                className="inline-flex items-center rounded-full bg-white/90 border border-trackGrey/70 pl-1 pr-1 py-0.5 text-xs font-semibold text-ink shadow-depth-1"
               >
                 <button
                   type="button"
                   onClick={() => applySavedView(sv)}
-                  className="inline-flex items-center gap-1.5 hover:text-indigoPrimary"
+                  className="inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-0 px-2.5 py-1 hover:text-indigoPrimary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary rounded-full"
                 >
                   {sv.is_pinned && <Pin className="w-3 h-3 text-indigoPrimary" aria-hidden="true" />}
                   {sv.is_shared && <Share2 className="w-3 h-3 text-emerald-600" aria-hidden="true" />}
@@ -399,7 +399,7 @@ export function LeadsPage() {
                     type="button"
                     aria-label={`Delete view ${sv.name}`}
                     onClick={() => deleteViewMutation.mutate(sv.id)}
-                    className="ml-1.5 p-0.5 rounded-full text-muted hover:text-rose-600"
+                    className="inline-flex items-center justify-center min-w-[36px] min-h-[36px] sm:min-w-[24px] sm:min-h-[24px] rounded-full text-muted hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigoPrimary"
                   >
                     <Trash2 className="w-3 h-3" aria-hidden="true" />
                   </button>

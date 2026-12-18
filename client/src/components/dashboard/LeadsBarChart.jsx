@@ -161,6 +161,8 @@ export const LeadsBarChart = memo(function LeadsBarChart({
           <ResponsiveContainer width="100%" height="100%" minWidth={0}>
             <BarChart
               data={chartData}
+              accessibilityLayer={false}
+              title="Total leads and conversions chart"
               margin={{ top: 8, right: 6, left: -18, bottom: 0 }}
               barSize={range === 'month' ? 28 : 18}
             >
