@@ -93,7 +93,7 @@ export function OnboardingTour() {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-xs flex items-center justify-center px-4"
+      className="fixed inset-0 z-[var(--z-modal)] bg-ink/40 backdrop-blur-xs flex items-center justify-center px-4"
       role="dialog"
       aria-modal="true"
       aria-label="Welcome to LeadPulse Tour"
@@ -185,7 +185,7 @@ export function WhatsNewModal({ open, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-ink/35 backdrop-blur-xs flex items-center justify-center px-4"
+      className="fixed inset-0 z-[var(--z-modal)] bg-ink/35 backdrop-blur-xs flex items-center justify-center px-4"
       onClick={onClose}
     >
       <div

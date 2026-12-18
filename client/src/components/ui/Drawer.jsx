@@ -26,7 +26,7 @@ export function Drawer({ open, onClose, title, subtitle = '', children }) {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end">
+    <div className="fixed inset-0 z-[var(--z-drawer)] flex justify-end">
       <div
         className="fixed inset-0 bg-ink/25 backdrop-blur-xs transition-opacity"
         onClick={onClose}
@@ -36,7 +36,7 @@ export function Drawer({ open, onClose, title, subtitle = '', children }) {
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="relative z-50 w-full max-w-xl bg-surface h-full shadow-2xl border-l border-white flex flex-col overflow-hidden"
+        className="relative z-[var(--z-drawer)] w-full max-w-xl bg-surface h-full shadow-2xl border-l border-white flex flex-col overflow-hidden"
       >
         <header className="px-6 py-5 bg-white/80 border-b border-trackGrey flex items-start justify-between gap-4">
           <div className="min-w-0">

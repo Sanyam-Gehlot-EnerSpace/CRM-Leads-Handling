@@ -234,7 +234,7 @@ export function CommandPalette({ open, onOpenChange, shortcutsOpen, onShortcutsO
 
       if (isTypingElement(e.target) || open) return;
 
-      if (e.key === '?' && !e.metaKey && !e.ctrlKey) {
+      if ((e.key === '?' || (e.key === '/' && e.shiftKey)) && !e.metaKey && !e.ctrlKey) {
         e.preventDefault();
         onShortcutsOpenChange(!shortcutsOpen);
         return;
@@ -292,7 +292,7 @@ export function CommandPalette({ open, onOpenChange, shortcutsOpen, onShortcutsO
     <>
       {open && (
         <div
-          className="fixed inset-0 z-50 bg-ink/35 backdrop-blur-xs flex items-start justify-center pt-[12vh] px-4"
+          className="fixed inset-0 z-[var(--z-modal)] bg-ink/35 backdrop-blur-xs flex items-start justify-center pt-[12vh] px-4"
           onClick={() => onOpenChange(false)}
         >
           <div
@@ -400,7 +400,7 @@ export function CommandPalette({ open, onOpenChange, shortcutsOpen, onShortcutsO
 
       {shortcutsOpen && (
         <div
-          className="fixed inset-0 z-50 bg-ink/35 backdrop-blur-xs flex items-center justify-center px-4"
+          className="fixed inset-0 z-[var(--z-modal)] bg-ink/35 backdrop-blur-xs flex items-center justify-center px-4"
           onClick={() => onShortcutsOpenChange(false)}
         >
           <div

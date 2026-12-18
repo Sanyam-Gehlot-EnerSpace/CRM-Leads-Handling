@@ -7,10 +7,10 @@
 import clsx from 'clsx';
 
 const AVATAR_BG = [
-  'bg-[#B9BDF7]/45 text-[#3B3F9E]',
-  'bg-[#8FD18A]/35 text-[#236B20]',
-  'bg-[#8CC4F8]/40 text-[#185E96]',
-  'bg-[#F7C98B]/45 text-[#8A500B]',
+  'bg-[#B9BDF7]/45 text-[#3B3F9E] [data-theme=dark]_&:bg-[#373D6E] [data-theme=dark]_&:text-[#E0E4FF] [data-theme=high-contrast]_&:bg-black [data-theme=high-contrast]_&:text-white',
+  'bg-[#8FD18A]/35 text-[#1F5C1C] [data-theme=dark]_&:bg-[#1E4627] [data-theme=dark]_&:text-[#A7F3D0] [data-theme=high-contrast]_&:bg-black [data-theme=high-contrast]_&:text-[#6BFF8B]',
+  'bg-[#8CC4F8]/40 text-[#155284] [data-theme=dark]_&:bg-[#1B3A57] [data-theme=dark]_&:text-[#BAE6FD] [data-theme=high-contrast]_&:bg-black [data-theme=high-contrast]_&:text-[#7AD7FF]',
+  'bg-[#F7C98B]/45 text-[#7A4407] [data-theme=dark]_&:bg-[#4A361A] [data-theme=dark]_&:text-[#FDE68A] [data-theme=high-contrast]_&:bg-black [data-theme=high-contrast]_&:text-[#FFE600]',
 ];
 
 /**
@@ -63,7 +63,7 @@ export function Avatar({ name = 'User', src = null, size = 'md', className = '' 
     <div
       aria-label={name}
       className={clsx(
-        'rounded-full flex items-center justify-center font-bold shrink-0 border border-white/80',
+        'lp-avatar rounded-full flex items-center justify-center font-bold shrink-0 border border-white/80',
         AVATAR_BG[colorIdx],
         sizes[size],
         className

@@ -13,7 +13,7 @@ export const COLORS = Object.freeze({
   trackGrey: '#E8EAF2',
   surface: '#F3F5FC',
   ink: '#1E2140',
-  muted: '#6C728F',
+  muted: '#565C7A',
 });
 
 const THEME_CHART_COLORS = Object.freeze({
@@ -71,7 +71,7 @@ export const STATUS_META = Object.freeze({
     label: 'Qualified',
     icon: 'star',
     bg: 'bg-[#FFF3E0] [data-theme=dark]_&:bg-[#4A361A] [data-theme=high-contrast]_&:bg-black [data-theme=high-contrast]_&:border-2 [data-theme=high-contrast]_&:border-white',
-    text: 'text-[#A66316] [data-theme=dark]_&:text-[#F7C98B] [data-theme=high-contrast]_&:text-[#FFBE5C]',
+    text: 'text-[#8B4E08] [data-theme=dark]_&:text-[#F7C98B] [data-theme=high-contrast]_&:text-[#FFBE5C]',
     dot: 'bg-[#F7C98B]',
   },
   converted: {
